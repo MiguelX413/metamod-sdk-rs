@@ -28,3 +28,7 @@ crate-type = ["cdylib"]
 [[example]]
 name = "precache_lifecycle"
 crate-type = ["cdylib"]
+
+[[example]]
+name = "entity_appearance"
+crate-type = ["cdylib"]

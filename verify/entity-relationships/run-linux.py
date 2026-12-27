@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise prebuilt relationship fixtures on isolated saved server copies."""
+"""Exercise prebuilt entity fixtures on isolated saved server copies."""
 import argparse
 import hashlib
 import json
@@ -25,17 +25,25 @@ def component_hashes(stage, paths):
     return {path.relative_to(stage).as_posix(): digest(path) for path in paths}
 
 
-def validate_transcript(data):
-    if b"RELATIONSHIP FAIL" in data:
+def validate_transcript(data, probe="relationship"):
+    prefix = probe.upper()
+    phases = [("LIVE", 2), ("RETIRED", 2), ("REUSED", 2), ("MAP", 1)]
+    if probe == "appearance":
+        phases.append(("CHANGED", 2))
+    if f"{prefix} FAIL".encode() in data:
         raise RuntimeError("fixture reported a failure")
     lines = data.splitlines()
-    for phase, expected in (("LIVE", 2), ("RETIRED", 2), ("REUSED", 2), ("MAP", 1)):
-        actual = lines.count(f"RELATIONSHIP {phase} PASS".encode())
+    for phase, expected in phases:
+        actual = lines.count(f"{prefix} {phase} PASS".encode())
         if actual != expected:
             raise RuntimeError(f"expected {expected} {phase} results, found {actual}")
 
 
-def run(base, plugin, fixture, output, engines=None, metamod="classic"):
+def run(base, plugin, fixture, output, engines=None, metamod="classic", probe="relationship"):
+    if probe not in {"relationship", "appearance"}:
+        raise ValueError("unknown entity probe")
+    prefix = probe.upper()
+    addon_name = "mm_relationships" if probe == "relationship" else "mm_appearance"
     engines = tuple(dict.fromkeys(engines or ("linux-hlds", "linux-rehlds")))
     if metamod == "metamod-r" and engines != ("linux-rehlds",):
         raise ValueError("Metamod-R requires --engine linux-rehlds for this fixture")
@@ -54,14 +62,14 @@ def run(base, plugin, fixture, output, engines=None, metamod="classic"):
                     raise ValueError(f"source contains a link or special file: {path}")
         stage = output / name
         shutil.copytree(source, stage)
-        addon = stage / "ricochet/addons/mm_relationships"
+        addon = stage / f"ricochet/addons/{addon_name}"
         addon.mkdir(parents=True)
         shutil.copy2(plugin, addon / "probe.so")
         shutil.copy2(fixture, addon / "fixture.so")
         (addon / "plugins.ini").write_text(
-            "linux addons/mm_relationships/fixture.so\nlinux addons/mm_relationships/probe.so\n")
+            f"linux addons/{addon_name}/fixture.so\nlinux addons/{addon_name}/probe.so\n")
         (addon / "config.ini").write_text(
-            "gamedll dlls/ricochet.so\nplugins_file addons/mm_relationships/plugins.ini\n")
+            f"gamedll dlls/ricochet.so\nplugins_file addons/{addon_name}/plugins.ini\n")
         manager_path = f"addons/{metamod}/dlls/metamod_i386.so"
         manager = stage / "ricochet" / manager_path
         if metamod == "classic":
@@ -77,8 +85,8 @@ def run(base, plugin, fixture, output, engines=None, metamod="classic"):
         arguments = ["./hlds_linux", "-console", "-insecure", "-nomaster", "-game", "ricochet",
                      "-ip", "127.0.0.1", "-port", "27057", "+ip", "127.0.0.1", "+sv_lan", "1",
                      "+maxplayers", "2", "+deathmatch", "1",
-                     "+localinfo", "mm_configfile", "addons/mm_relationships/config.ini",
-                     "+localinfo", "mm_pluginsfile", "addons/mm_relationships/plugins.ini",
+                     "+localinfo", "mm_configfile", f"addons/{addon_name}/config.ini",
+                     "+localinfo", "mm_pluginsfile", f"addons/{addon_name}/plugins.ini",
                      "+localinfo", "mm_gamedll", "dlls/ricochet.so", "+map", "rc_arena"]
         log = output / f"{name}.log"
         identity = {"argv": arguments, "environment": {"LD_LIBRARY_PATH": str(stage)},
@@ -101,7 +109,7 @@ def run(base, plugin, fixture, output, engines=None, metamod="classic"):
                 deadline = time.monotonic() + 45
                 while time.monotonic() < deadline:
                     data = log.read_bytes()[offset:]
-                    if b"RELATIONSHIP FAIL" in data:
+                    if f"{prefix} FAIL".encode() in data:
                         raise RuntimeError(f"fixture failed; see {log}")
                     if marker.encode() in data:
                         return
@@ -111,23 +119,26 @@ def run(base, plugin, fixture, output, engines=None, metamod="classic"):
                 raise TimeoutError(f"missing {marker}; see {log}")
 
             try:
-                wait("RELATIONSHIP READY")
+                wait(f"{prefix} READY")
                 send("version; meta version; meta list; meta game")
                 for visit in range(2):
-                    for command, marker in [("prepare", "LIVE"), ("retire", "RETIRED"), ("reuse", "REUSED")]:
+                    phases = [("prepare", "LIVE"), ("retire", "RETIRED"), ("reuse", "REUSED")]
+                    if probe == "appearance":
+                        phases.insert(1, ("change", "CHANGED"))
+                    for command, marker in phases:
                         if command == "reuse":
                             time.sleep(.8)
-                        offset = send(f"sdk_relationship_{command}")
-                        wait(f"RELATIONSHIP {marker} PASS", offset)
+                        offset = send(f"sdk_{probe}_{command}")
+                        wait(f"{prefix} {marker} PASS", offset)
                     if visit == 0:
                         offset = send("changelevel rc_deathmatch")
-                        wait("RELATIONSHIP MAP PASS", offset)
-                        wait("RELATIONSHIP READY", offset)
+                        wait(f"{prefix} MAP PASS", offset)
+                        wait(f"{prefix} READY", offset)
                 send("status; quit")
                 status = process.wait(timeout=15)
                 if status != 0:
                     raise RuntimeError(f"server exited {status}; see {log}")
-                validate_transcript(log.read_bytes())
+                validate_transcript(log.read_bytes(), probe)
             finally:
                 if process.poll() is None:
                     try:
@@ -145,7 +156,7 @@ def run(base, plugin, fixture, output, engines=None, metamod="classic"):
                 except BrokenPipeError:
                     pass
                 (output / f"{name}.exit").write_text(f"exit_status={process.returncode}\n")
-        print(f"{name}: relationship sequence passed, exit zero", flush=True)
+        print(f"{name}: {probe} sequence passed, exit zero", flush=True)
 
 
 if __name__ == "__main__":
@@ -157,6 +168,7 @@ if __name__ == "__main__":
     parser.add_argument("--engine", action="append", choices=("linux-hlds", "linux-rehlds"),
                         help="select a saved engine; defaults to both")
     parser.add_argument("--metamod", choices=("classic", "metamod-r"), default="classic")
+    parser.add_argument("--probe", choices=("relationship", "appearance"), default="relationship")
     args = parser.parse_args()
     run(*(path.resolve() for path in (args.saved_installs, args.plugin, args.fixture, args.output)),
-        engines=args.engine, metamod=args.metamod)
+        engines=args.engine, metamod=args.metamod, probe=args.probe)

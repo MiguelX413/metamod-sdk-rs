@@ -1,4 +1,4 @@
-"""Relationship fixture selection without native engines or Steam assets."""
+"""Entity fixture selection without native engines or Steam assets."""
 import hashlib
 import importlib.util
 import json
@@ -14,15 +14,17 @@ SPEC.loader.exec_module(runner)
 
 
 class Console:
-    def __init__(self, stream):
+    def __init__(self, stream, probe):
         self.stream = stream
+        self.probe = probe
+        self.prefix = probe.upper()
 
     def write(self, data):
-        for command, marker in [(b"prepare", b"LIVE"), (b"retire", b"RETIRED"), (b"reuse", b"REUSED")]:
-            if b"sdk_relationship_" + command in data:
-                self.stream.write(b"RELATIONSHIP " + marker + b" PASS\n")
+        for command, marker in [(b"prepare", b"LIVE"), (b"change", b"CHANGED"), (b"retire", b"RETIRED"), (b"reuse", b"REUSED")]:
+            if b"sdk_" + self.probe + b"_" + command in data:
+                self.stream.write(self.prefix + b" " + marker + b" PASS\n")
         if b"changelevel" in data:
-            self.stream.write(b"RELATIONSHIP MAP PASS\nRELATIONSHIP READY\n")
+            self.stream.write(self.prefix + b" MAP PASS\n" + self.prefix + b" READY\n")
         self.stream.flush()
 
     def flush(self):
@@ -34,9 +36,10 @@ class Console:
 
 class Process:
     def __init__(self, arguments, *, stdout, **kwargs):
-        self.stdin = Console(stdout)
+        probe = b"appearance" if "addons/mm_appearance/config.ini" in arguments else b"relationship"
+        self.stdin = Console(stdout, probe)
         self.returncode = None
-        stdout.write(b"RELATIONSHIP READY\n")
+        stdout.write(probe.upper() + b" READY\n")
         stdout.flush()
 
     def poll(self):
@@ -68,8 +71,23 @@ class RelationshipRunnerTests(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises(RuntimeError):
                 runner.validate_transcript(data)
 
+    def test_appearance_requires_model_change_and_complete_map_coverage(self):
+        complete = b"".join(f"APPEARANCE {phase} PASS\n".encode() * count
+                            for phase, count in (("LIVE", 2), ("CHANGED", 2), ("RETIRED", 2),
+                                                 ("REUSED", 2), ("MAP", 1)))
+        runner.validate_transcript(complete, "appearance")
+        for data in (complete.replace(b"APPEARANCE CHANGED PASS\n", b"", 1),
+                     complete + b"APPEARANCE FAIL late failure\n",
+                     complete + b"APPEARANCE REUSED PASS\n",
+                     complete.replace(b"APPEARANCE MAP PASS\n", b""),
+                     complete.replace(b"APPEARANCE", b"RELATIONSHIP")):
+            with self.subTest(data=data), self.assertRaises(RuntimeError):
+                runner.validate_transcript(data, "appearance")
+
     def test_manager_selection_and_default_engines(self):
-        for manager, engines in [("classic", None), ("metamod-r", ["linux-rehlds"])]:
+        for manager, engines, probe in [("classic", None, "relationship"),
+                                         ("metamod-r", ["linux-rehlds"], "relationship"),
+                                         ("classic", None, "appearance")]:
             with self.subTest(manager=manager), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
                 base = root / "installs"
@@ -87,7 +105,7 @@ class RelationshipRunnerTests(unittest.TestCase):
                 fixture.write_bytes(b"synthetic native fixture")
                 output = root / "run"
                 with patch.object(runner.subprocess, "Popen", Process), patch.object(runner.time, "sleep"):
-                    runner.run(base, plugin, fixture, output, engines=engines, metamod=manager)
+                    runner.run(base, plugin, fixture, output, engines=engines, metamod=manager, probe=probe)
                 expected = ("linux-hlds", "linux-rehlds") if engines is None else engines
                 for engine in expected:
                     relative = f"ricochet/addons/{manager}/dlls/metamod_i386.so"

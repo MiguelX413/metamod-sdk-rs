@@ -105,8 +105,10 @@ observations rather than atomic snapshots or client-rendering guarantees.
 ReHLDS's [edict lifecycle](https://github.com/rehlds/ReHLDS/blob/master/rehlds/engine/pr_edict.cpp)
 and [model setter](https://github.com/rehlds/ReHLDS/blob/master/rehlds/engine/pr_cmds.cpp)
 illustrate slot serial changes and the separate model-name/index fields; those
-implementations do not establish contracts for every host. No live appearance
-results are claimed.
+implementations do not establish contracts for every host. [Live appearance
+observations](entity-appearance.md) cover model changes, slot reuse and map
+transitions on Valve HLDS and ReHLDS with classic Metamod. Those uninstrumented
+runs do not establish memory safety or hidden native lifetime guarantees.
 
 ## Controlled Rust and native fixtures
 
