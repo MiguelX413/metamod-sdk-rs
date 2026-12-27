@@ -24,6 +24,7 @@ Runs on Ubuntu 26.04 x86_64 (including LXC). Start as root on a fresh
 container or as an existing non-root user with sudo access.
 
 Requires a PREBUILT Linux i686 libmetamod_audit.so in your home directory.
+Install uv on the audit account's PATH before running this script.
 Does not install a compiler, Rust, or Cargo for the ordinary core audit.
 
 Options:
@@ -206,6 +207,8 @@ if ((EUID == 0)); then
     bash "$script_copy" "${args[@]}"
 fi
 
+command -v uv >/dev/null || fail 'Install uv before running certification (https://docs.astral.sh/uv/getting-started/installation/).'
+
 command -v sudo >/dev/null 2>&1 || fail 'sudo is missing; install it as root first.'
 info 'Checking sudo access'
 sudo -v || fail 'This account needs sudo permission for Ubuntu package setup.'
@@ -371,9 +374,9 @@ VALIDATOR="$REPO/verify/audit/elf.py"
 [[ -f $SCRIPT && -f $VALIDATOR ]] || fail \
   "Runner checkout is too old or incomplete: $REPO"
 info "Checking Linux i686 .so format with the repo's ELF validator"
-python3 "$VALIDATOR" "$PLUGIN_INPUT" || fail 'The .so is not a valid ELF32 i386 shared library.'
+uv run --script "$VALIDATOR" "$PLUGIN_INPUT" || fail 'The .so is not a valid ELF32 i386 shared library.'
 if [[ -n $UPDATED_DLL_INPUT ]]; then
-  python3 "$VALIDATOR" "$UPDATED_DLL_INPUT" || fail 'The updated GameDLL is not a valid ELF32 i386 shared library.'
+  uv run --script "$VALIDATOR" "$UPDATED_DLL_INPUT" || fail 'The updated GameDLL is not a valid ELF32 i386 shared library.'
 fi
 if [[ -n $UPDATED_DLL_INPUT ]]; then
   info 'Starting stock + ricochet-updated core certification'

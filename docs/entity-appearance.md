@@ -130,7 +130,7 @@ libraries and the shared `verify/entity-relationships/run-linux.py` to the audit
 host. With trusted saved installations and runtime dependencies already present:
 
 ```bash
-python3 run-linux.py \
+uv run --script run-linux.py \
   "$HOME/ricochet-audit-lab/runs/20261122T115759Z-6890/installs" \
   ./libentity_appearance.so ./appearance_fixture.so \
   "$HOME/entity-appearance-new-run" --probe appearance
@@ -140,7 +140,7 @@ For ReHLDS with Metamod-R only, use a separate output directory and the same
 prebuilt fixtures:
 
 ```bash
-python3 run-linux.py \
+uv run --script run-linux.py \
   "$HOME/ricochet-audit-lab/runs/20261122T115759Z-6890/installs" \
   ./libentity_appearance.so ./appearance_fixture.so \
   "$HOME/entity-appearance-mmr-new-run" \

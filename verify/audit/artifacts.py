@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Pin the binary inputs reused across Ubuntu audit runs."""
 
 import hashlib
@@ -35,7 +39,9 @@ def pin_runtime(row, installation, previous=None):
         if expected is not None:
             component["sha256"] = expected
     engine = row["engine"]
-    expected = engine.get("module_sha256", previous.get("engine", {}).get("modules", {}))
+    expected = engine.get(
+        "module_sha256", previous.get("engine", {}).get("modules", {})
+    )
     if expected != previous.get("engine", {}).get("modules", expected):
         raise ValueError("saved engine module digests differ from the capture")
     for name, sha in expected.items():
@@ -46,5 +52,6 @@ def pin_runtime(row, installation, previous=None):
         engine["module_sha256"] = expected
     elif fresh:
         engine["module_sha256"] = {
-            name: digest(inside(installation, name)) for name in engine.get("modules", [])
+            name: digest(inside(installation, name))
+            for name in engine.get("modules", [])
         }

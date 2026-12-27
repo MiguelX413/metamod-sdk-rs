@@ -223,14 +223,14 @@ native manipulation fixtures.
 Start with the basic path:
 
 ```bash
-python3 movement.py /path/to/saved/installs ./movement_probe.so \
+uv run --script movement.py /path/to/saved/installs ./movement_probe.so \
   ./movement_game.so "$HOME/movement-basic-new" --case basic
 ```
 
 Run the complete matrix in separate disposable processes:
 
 ```bash
-python3 movement.py /path/to/saved/installs ./movement_probe.so \
+uv run --script movement.py /path/to/saved/installs ./movement_probe.so \
   ./movement_game.so "$HOME/movement-matrix-new"
 ```
 
@@ -245,7 +245,7 @@ of reusing an output directory.
 Locally, run the analyzer regressions and native ABI checks:
 
 ```bash
-python3 -m unittest discover -s verify/audit -p test_movement.py -v
+uv run --no-project --python ">=3.14" python -m unittest discover -s verify/audit -p test_movement.py -v
 cargo check --locked -p metamod-sys --example layout
 METAMOD_SANITIZE_LOADER=1 bash verify/linux-i686.sh
 ```

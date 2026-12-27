@@ -146,7 +146,7 @@ in the [SDK reference](sdk-reference.md#linux-i686). On a development machine wi
 
 ```bash
 rustup component add miri --toolchain nightly
-python3 verify/audit/memory_safety.py "/tmp/miri-audit-$(date +%s)"
+uv run --script verify/audit/memory_safety.py "/tmp/miri-audit-$(date +%s)"
 ```
 
 The collector requires each selected test to report exactly one passing
@@ -169,7 +169,7 @@ fixture and sanitizer checks separately:
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
-python3 -m unittest discover -s verify/audit -v
+uv run --no-project --python ">=3.14" python -m unittest discover -s verify/audit -v
 
 METAMOD_SANITIZE_LOADER=1 bash verify/audit/collect-native.sh /tmp/native-loader linux-i686-loader
 METAMOD_SANITIZE_PLUGIN=1 bash verify/audit/collect-native.sh /tmp/native-combined linux-i686-combined
@@ -273,7 +273,7 @@ time and disk space than for the uninstrumented run.
 ```bash
 MATRIX="$HOME/ricochet-audit-lab/runs/ACTUAL_RUN_ID/matrix.json"
 OUT="$(mktemp -d "$HOME/ricochet-memcheck.XXXXXX")"
-python3 verify/audit/runner.py run "$MATRIX" "$OUT/run" --platform linux \
+uv run --script verify/audit/runner.py run "$MATRIX" "$OUT/run" --platform linux \
   --only linux-rehlds-metamod-r-stock --memcheck
 ```
 

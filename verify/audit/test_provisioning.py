@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 import os
 from pathlib import Path
 import shutil
@@ -9,7 +13,9 @@ from artifacts import pin_runtime
 from staging import stage
 
 
-@unittest.skipUnless(os.name == "posix", "requires POSIX symlink and descriptor operations")
+@unittest.skipUnless(
+    os.name == "posix", "requires POSIX symlink and descriptor operations"
+)
 class StagingTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -36,9 +42,14 @@ class StagingTests(unittest.TestCase):
     def test_rejects_external_broken_cyclic_and_special_inputs(self):
         outside = self.root / "secret"
         outside.write_text("private")
-        for target, reason in ((outside, "escapes"), ("../secret", "escapes"),
-                               ("../source", "escapes"), ("not-present", "Unresolved"),
-                               ("link", "cycle"), (".", "directory symlink cycle")):
+        for target, reason in (
+            (outside, "escapes"),
+            ("../secret", "escapes"),
+            ("../source", "escapes"),
+            ("not-present", "Unresolved"),
+            ("link", "cycle"),
+            (".", "directory symlink cycle"),
+        ):
             with self.subTest(target=target):
                 link = self.source / "link"
                 link.symlink_to(target)
@@ -52,8 +63,10 @@ class StagingTests(unittest.TestCase):
             stage(self.source, self.root / "stage", self.root / "unused")
 
 
-@unittest.skipUnless(os.name == "posix" and shutil.which("git") and shutil.which("bash"),
-                     "requires Bash and Git")
+@unittest.skipUnless(
+    os.name == "posix" and shutil.which("git") and shutil.which("bash"),
+    "requires Bash and Git",
+)
 class CheckoutTests(unittest.TestCase):
     def test_clean_dirty_mismatched_and_incomplete_gitlinks(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -61,8 +74,10 @@ class CheckoutTests(unittest.TestCase):
             repo, child = root / "repo", root / "child"
 
             def git(path, *args):
-                return subprocess.check_output(["git", "-c", "commit.gpgsign=false", "-C", str(path), *args],
-                                               text=True).strip()
+                return subprocess.check_output(
+                    ["git", "-c", "commit.gpgsign=false", "-C", str(path), *args],
+                    text=True,
+                ).strip()
 
             for path in (repo, child):
                 path.mkdir()
@@ -76,9 +91,20 @@ class CheckoutTests(unittest.TestCase):
             helper = Path(__file__).with_name("checkout.sh")
 
             def check(expected="", allow="0"):
-                return subprocess.run(["bash", "-c", 'source "$1"; check_checkout "$2" "$3" "$4"',
-                                       "_", str(helper), str(repo), expected, allow],
-                                      capture_output=True, text=True)
+                return subprocess.run(
+                    [
+                        "bash",
+                        "-c",
+                        'source "$1"; check_checkout "$2" "$3" "$4"',
+                        "_",
+                        str(helper),
+                        str(repo),
+                        expected,
+                        allow,
+                    ],
+                    capture_output=True,
+                    text=True,
+                )
 
             self.assertEqual(check(git(repo, "rev-parse", "HEAD")).returncode, 0)
             self.assertIn("mismatch", check("0" * 40).stderr)
@@ -91,11 +117,28 @@ class CheckoutTests(unittest.TestCase):
             self.assertIn("dirty", check().stderr)
             (repo / "untracked").unlink()
 
-            git(repo, "-c", "protocol.file.allow=always", "submodule", "add", str(child), "upstream/sdk")
+            git(
+                repo,
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "add",
+                str(child),
+                "upstream/sdk",
+            )
             git(repo, "commit", "-qm", "pin child")
             self.assertEqual(check().returncode, 0)
-            git(repo / "upstream/sdk", "-c", "user.email=test@example.invalid", "-c", "user.name=Test",
-                "commit", "--allow-empty", "-qm", "moved")
+            git(
+                repo / "upstream/sdk",
+                "-c",
+                "user.email=test@example.invalid",
+                "-c",
+                "user.name=Test",
+                "commit",
+                "--allow-empty",
+                "-qm",
+                "moved",
+            )
             self.assertNotEqual(check().returncode, 0)
             git(repo, "submodule", "update", "--checkout")
             git(repo, "submodule", "deinit", "-f", "--all")

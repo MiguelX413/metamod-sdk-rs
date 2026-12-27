@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Versioned memory-safety evidence, independent of compatibility policy."""
 
 import hashlib
@@ -14,61 +18,99 @@ MAX_XML = 32 * 1024 * 1024
 def memcheck_command(binary, arguments, output):
     tool = shutil.which("valgrind")
     if tool is None:
-        raise FileNotFoundError("Valgrind is unavailable (install it on the audit host)")
+        raise FileNotFoundError(
+            "Valgrind is unavailable (install it on the audit host)"
+        )
     if "%" in str(output):
-        raise ValueError("Memcheck output path cannot contain a Valgrind filename expansion (%)")
-    version = subprocess.check_output([tool, "--command-line-only=yes", "--version"],
-                                      text=True, timeout=10).strip()
+        raise ValueError(
+            "Memcheck output path cannot contain a Valgrind filename expansion (%)"
+        )
+    version = subprocess.check_output(
+        [tool, "--command-line-only=yes", "--version"], text=True, timeout=10
+    ).strip()
     if not version.startswith("valgrind-"):
         raise ValueError("could not identify the Valgrind version")
-    command = [tool, "--command-line-only=yes", "--tool=memcheck", "--xml=yes", f"--xml-file={output}",
-               "--trace-children=no", "--child-silent-after-fork=yes", "--leak-check=full",
-               "--show-leak-kinds=definite,indirect,possible",
-               "--errors-for-leak-kinds=definite,indirect,possible",
-               "--track-origins=yes", "--num-callers=32", "--error-limit=no",
-               binary, *arguments]
+    command = [
+        tool,
+        "--command-line-only=yes",
+        "--tool=memcheck",
+        "--xml=yes",
+        f"--xml-file={output}",
+        "--trace-children=no",
+        "--child-silent-after-fork=yes",
+        "--leak-check=full",
+        "--show-leak-kinds=definite,indirect,possible",
+        "--errors-for-leak-kinds=definite,indirect,possible",
+        "--track-origins=yes",
+        "--num-callers=32",
+        "--error-limit=no",
+        binary,
+        *arguments,
+    ]
     return command, version
 
 
 def memcheck_result(path, version, pid, executable, complete):
-    result = {"status": "INCONCLUSIVE", "tool": "Valgrind Memcheck",
-              "version": version, "diagnostics": path.name, "findings": [],
-              "unresolved_findings": False}
+    result = {
+        "status": "INCONCLUSIVE",
+        "tool": "Valgrind Memcheck",
+        "version": version,
+        "diagnostics": path.name,
+        "findings": [],
+        "unresolved_findings": False,
+    }
     try:
         with path.open("rb") as stream:
             data = stream.read(MAX_XML + 1)
         if len(data) > MAX_XML:
-            result["reason"] = "Memcheck XML exceeded the analysis limit; inspect the preserved file"
+            result["reason"] = (
+                "Memcheck XML exceeded the analysis limit; inspect the preserved file"
+            )
             return result
         result["diagnostics_sha256"] = hashlib.sha256(data).hexdigest()
         # Valgrind writes plain XML. Disallow DTDs to avoid entity expansion.
         if b"\x00" in data or b"<!DOCTYPE" in data or b"<!ENTITY" in data:
             raise ValueError("unsupported XML encoding or declaration")
         root = ET.fromstring(data)
-        if (root.tag != "valgrindoutput" or root.findtext("protocolversion") not in {"4", "5", "6"}
-                or root.findtext("protocoltool") != "memcheck"
-                or root.findtext("pid") != str(pid)
-                or root.findtext("args/argv/exe") != executable):
-            raise ValueError("Memcheck XML does not match the launched process or supported protocol")
+        if (
+            root.tag != "valgrindoutput"
+            or root.findtext("protocolversion") not in {"4", "5", "6"}
+            or root.findtext("protocoltool") != "memcheck"
+            or root.findtext("pid") != str(pid)
+            or root.findtext("args/argv/exe") != executable
+        ):
+            raise ValueError(
+                "Memcheck XML does not match the launched process or supported protocol"
+            )
         for error in root.findall("error"):
-            result["findings"].append({
-                "id": error.findtext("unique"),
-                "kind": error.findtext("kind"),
-                "description": error.findtext("what") or error.findtext("xwhat/text"),
-                "attribution": "UNRESOLVED",
-            })
+            result["findings"].append(
+                {
+                    "id": error.findtext("unique"),
+                    "kind": error.findtext("kind"),
+                    "description": error.findtext("what")
+                    or error.findtext("xwhat/text"),
+                    "attribution": "UNRESOLVED",
+                }
+            )
         result["suppression_counts"] = [
             {"name": pair.findtext("name"), "count": pair.findtext("count")}
             for pair in root.findall("suppcounts/pair")
         ]
         if result["findings"] or root.findall("errorcounts/pair"):
             result.update(status="FAIL", unresolved_findings=True)
-        elif (complete and root.findall("status") and root.findall("status")[-1].findtext("state") == "FINISHED"
-              and root.find("errorcounts") is not None and not root.findall("errorcounts/pair")
-              and not root.findall("fatal_signal")):
+        elif (
+            complete
+            and root.findall("status")
+            and root.findall("status")[-1].findtext("state") == "FINISHED"
+            and root.find("errorcounts") is not None
+            and not root.findall("errorcounts/pair")
+            and not root.findall("fatal_signal")
+        ):
             result["status"] = "PASS"
         else:
-            result["reason"] = "missing clean Memcheck completion or incomplete runtime capture"
+            result["reason"] = (
+                "missing clean Memcheck completion or incomplete runtime capture"
+            )
     except (OSError, ET.ParseError, ValueError) as error:
         result["reason"] = str(error)
     return result
@@ -79,52 +121,89 @@ def live_report(runs, source_report):
     for run in runs:
         runtime = run["runtime"]
         instrumentation = run["memory_instrumentation"]
-        rows.append({
-            "runtime_id": runtime["id"],
-            "artifacts": {**runtime["components"], "plugin": runtime.get("plugin")},
-            "host": runtime["host"],
-            "architecture": runtime["architecture"],
-            "runner_revision": runtime["runner_revision"],
-            "compatibility": {"status": "NOT_RUN", "reason": "evaluate separately with runner.py certify"},
-            "rust_sdk_soundness": {"status": "NOT_RUN", "reason": "live instrumentation cannot evaluate Rust soundness"},
-            "native_runtime": {
-                **instrumentation,
-                "scenarios": {"map_visits": run.get("map_visits", []),
-                              "shutdown": run.get("shutdown_method"),
-                              "execution": run["execution"],
-                              "exit_status": run["exit_status"],
-                              "event_log_sha256": run["event_log_sha256"]},
-                "unverified_assumptions": [
-                    "unexercised native paths, Rust aliasing, and host contracts",
-                    "tool default suppressions and potential instrumentation blind spots",
-                ],
-            },
-        })
-    return {"profile": {"name": "memory-safety", "version": VERSION},
-            "scope": "live-runtime",
-            "report": {"path": source_report.name, "sha256": hashlib.sha256(source_report.read_bytes()).hexdigest()},
-            "runtimes": rows}
+        rows.append(
+            {
+                "runtime_id": runtime["id"],
+                "artifacts": {**runtime["components"], "plugin": runtime.get("plugin")},
+                "host": runtime["host"],
+                "architecture": runtime["architecture"],
+                "runner_revision": runtime["runner_revision"],
+                "compatibility": {
+                    "status": "NOT_RUN",
+                    "reason": "evaluate separately with runner.py certify",
+                },
+                "rust_sdk_soundness": {
+                    "status": "NOT_RUN",
+                    "reason": "live instrumentation cannot evaluate Rust soundness",
+                },
+                "native_runtime": {
+                    **instrumentation,
+                    "scenarios": {
+                        "map_visits": run.get("map_visits", []),
+                        "shutdown": run.get("shutdown_method"),
+                        "execution": run["execution"],
+                        "exit_status": run["exit_status"],
+                        "event_log_sha256": run["event_log_sha256"],
+                    },
+                    "unverified_assumptions": [
+                        "unexercised native paths, Rust aliasing, and host contracts",
+                        "tool default suppressions and potential instrumentation blind spots",
+                    ],
+                },
+            }
+        )
+    return {
+        "profile": {"name": "memory-safety", "version": VERSION},
+        "scope": "live-runtime",
+        "report": {
+            "path": source_report.name,
+            "sha256": hashlib.sha256(source_report.read_bytes()).hexdigest(),
+        },
+        "runtimes": rows,
+    }
 
 
 def markdown(report):
-    lines = ["# Memory-safety evidence v1", "",
-             "Each status describes its own evidence. A clean run covers only exercised paths.", "",
-             "| Runtime | Compatibility | Rust SDK soundness | Native runtime |",
-             "| --- | --- | --- | --- |"]
+    lines = [
+        "# Memory-safety evidence v1",
+        "",
+        "Each status describes its own evidence. A clean run covers only exercised paths.",
+        "",
+        "| Runtime | Compatibility | Rust SDK soundness | Native runtime |",
+        "| --- | --- | --- | --- |",
+    ]
     for row in report["runtimes"]:
-        lines.append("| " + " | ".join([row["runtime_id"], row["compatibility"]["status"],
-                                       row["rust_sdk_soundness"]["status"], row["native_runtime"]["status"]]) + " |")
+        lines.append(
+            "| "
+            + " | ".join(
+                [
+                    row["runtime_id"],
+                    row["compatibility"]["status"],
+                    row["rust_sdk_soundness"]["status"],
+                    row["native_runtime"]["status"],
+                ]
+            )
+            + " |"
+        )
     for row in report["runtimes"]:
         native = row["native_runtime"]
-        lines += ["", f"## {row['runtime_id']}", "",
-                  f"- Tool version: {native.get('version', 'unavailable')}",
-                  f"- Findings: {len(native.get('findings', []))}"]
+        lines += [
+            "",
+            f"## {row['runtime_id']}",
+            "",
+            f"- Tool version: {native.get('version', 'unavailable')}",
+            f"- Findings: {len(native.get('findings', []))}",
+        ]
         if native.get("diagnostics"):
-            lines.append(f"- Diagnostics: `{row['runtime_id']}/{native['diagnostics']}`")
+            lines.append(
+                f"- Diagnostics: `{row['runtime_id']}/{native['diagnostics']}`"
+            )
         if native.get("reason"):
             lines.append(f"- Qualification: {native['reason']}")
         if native.get("unresolved_findings"):
-            lines.append("- Attribution requires review of the preserved native stacks.")
+            lines.append(
+                "- Attribution requires review of the preserved native stacks."
+            )
     return "\n".join(lines) + "\n"
 
 
@@ -165,23 +244,44 @@ def miri_evidence(repo, output):
     output = output.resolve()
     output.mkdir(parents=True)
     artifacts = sorted((repo / "metamod-sdk-rs" / "src").rglob("*.rs"))
-    artifacts.extend(repo / name for name in ("Cargo.lock", "metamod-sys/build.rs", "metamod-sys/wrapper.hpp",
-                                              "metamod-sys/src/lib.rs"))
+    artifacts.extend(
+        repo / name
+        for name in (
+            "Cargo.lock",
+            "metamod-sys/build.rs",
+            "metamod-sys/wrapper.hpp",
+            "metamod-sys/src/lib.rs",
+        )
+    )
     record = {
         "tool": "Miri",
-        "artifacts": {path.relative_to(repo).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
-                      for path in artifacts},
+        "artifacts": {
+            path.relative_to(repo).as_posix(): hashlib.sha256(
+                path.read_bytes()
+            ).hexdigest()
+            for path in artifacts
+        },
         "scenarios": [],
     }
     # In particular, do not inherit a request to disable leak or alias checks.
     env = os.environ.copy()
     env.pop("MIRIFLAGS", None)
     try:
-        version = subprocess.run(["cargo", "+nightly", "miri", "--version"], cwd=repo,
-                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False, timeout=60, env=env)
+        version = subprocess.run(
+            ["cargo", "+nightly", "miri", "--version"],
+            cwd=repo,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+            timeout=60,
+            env=env,
+        )
         (output / "miri-version.log").write_bytes(version.stdout)
         if version.returncode:
-            record.update(status="NOT_RUN", reason="Miri version probe failed; see miri-version.log")
+            record.update(
+                status="NOT_RUN",
+                reason="Miri version probe failed; see miri-version.log",
+            )
             return record
         record["version"] = version.stdout.decode(errors="replace").strip()
     except (OSError, subprocess.TimeoutExpired) as error:
@@ -189,28 +289,63 @@ def miri_evidence(repo, output):
         return record
 
     for index, scenario in enumerate(MIRI_SCENARIOS, 1):
-        args = ["cargo", "+nightly", "miri", "test", "--locked", "-p", "metamod-sdk-rs",
-                "--lib", "--", "--exact", scenario]
+        args = [
+            "cargo",
+            "+nightly",
+            "miri",
+            "test",
+            "--locked",
+            "-p",
+            "metamod-sdk-rs",
+            "--lib",
+            "--",
+            "--exact",
+            scenario,
+        ]
         path = output / f"miri-{index}.log"
         status = "INCONCLUSIVE"
         with path.open("wb") as log:
             try:
-                process = subprocess.run(args, cwd=repo, stdout=log, stderr=subprocess.STDOUT,
-                                         timeout=600, check=False, env=env)
+                process = subprocess.run(
+                    args,
+                    cwd=repo,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    timeout=600,
+                    check=False,
+                    env=env,
+                )
                 transcript = path.read_text(encoding="utf-8", errors="replace")
-                if process.returncode == 0 and re.search(r"test result: ok\. 1 passed;", transcript):
+                if process.returncode == 0 and re.search(
+                    r"test result: ok\. 1 passed;", transcript
+                ):
                     status = "PASS"
-                elif process.returncode and ("Undefined Behavior" in transcript or
-                                              "memory leaked" in transcript or
-                                              "test result: FAILED" in transcript):
+                elif process.returncode and (
+                    "Undefined Behavior" in transcript
+                    or "memory leaked" in transcript
+                    or "test result: FAILED" in transcript
+                ):
                     status = "FAIL"
             except (OSError, subprocess.TimeoutExpired) as error:
                 log.write(f"\n{error}\n".encode())
-        record["scenarios"].append({"name": scenario, "status": status, "argv": args,
-                                    "log": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+        record["scenarios"].append(
+            {
+                "name": scenario,
+                "status": status,
+                "argv": args,
+                "log": path.name,
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            }
+        )
 
     statuses = {scenario["status"] for scenario in record["scenarios"]}
-    record["status"] = ("FAIL" if "FAIL" in statuses else "PASS" if statuses == {"PASS"} else "INCONCLUSIVE")
+    record["status"] = (
+        "FAIL"
+        if "FAIL" in statuses
+        else "PASS"
+        if statuses == {"PASS"}
+        else "INCONCLUSIVE"
+    )
     return record
 
 
@@ -219,29 +354,37 @@ def main():
     import json
     from pathlib import Path
 
-    parser = argparse.ArgumentParser(description="Collect memory-safety v1 evidence for Rust-side Miri mocks")
+    parser = argparse.ArgumentParser(
+        description="Collect memory-safety v1 evidence for Rust-side Miri mocks"
+    )
     parser.add_argument("output", type=Path, help="new evidence directory")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[2]
     try:
         evidence = miri_evidence(repo, args.output)
-        report = {"profile": {"name": "memory-safety", "version": VERSION},
-                  "scope": "rust-mocks",
-                  "compatibility": {"status": "NOT_RUN"},
-                  "rust_sdk_soundness": {
-                      "status": "INCONCLUSIVE",
-                      "reason": "mock test results alone do not resolve SDK soundness obligations",
-                      "instrumentation": evidence,
-                      "unverified_assumptions": [
-                          "native callback contracts and pointer lifetime obligations",
-                          "aliasing and reentry paths outside the selected mocks",
-                      ],
-                  },
-                  "native_runtime": {"status": "NOT_RUN"}}
-        (args.output / "memory-safety.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        report = {
+            "profile": {"name": "memory-safety", "version": VERSION},
+            "scope": "rust-mocks",
+            "compatibility": {"status": "NOT_RUN"},
+            "rust_sdk_soundness": {
+                "status": "INCONCLUSIVE",
+                "reason": "mock test results alone do not resolve SDK soundness obligations",
+                "instrumentation": evidence,
+                "unverified_assumptions": [
+                    "native callback contracts and pointer lifetime obligations",
+                    "aliasing and reentry paths outside the selected mocks",
+                ],
+            },
+            "native_runtime": {"status": "NOT_RUN"},
+        }
+        (args.output / "memory-safety.json").write_text(
+            json.dumps(report, indent=2) + "\n", encoding="utf-8"
+        )
     except OSError as error:
         parser.exit(2, f"memory-safety: {error}\n")
-    print(f"Miri scenarios: {evidence['status']}. Evidence: {args.output / 'memory-safety.json'}")
+    print(
+        f"Miri scenarios: {evidence['status']}. Evidence: {args.output / 'memory-safety.json'}"
+    )
     return int(evidence["status"] != "PASS")
 
 

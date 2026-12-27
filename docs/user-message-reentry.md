@@ -333,7 +333,7 @@ server console. Wait for the client's recording confirmation, then issue
 testing the next server, since the recording name is fixed.
 
 ```bash
-python3 verify/user-message/check-demo.py /path/to/copied-client.dem
+uv run --script verify/user-message/check-demo.py /path/to/copied-client.dem
 ```
 
 Stop each isolated server with `quit`, preserving logs, exit status,
@@ -385,7 +385,7 @@ cargo check --locked -p metamod-sdk-rs --no-default-features
 cargo +nightly miri test --locked -p metamod-sdk-rs message_send_preserves_bytes_and_rejects_nested_and_interrupted_sends
 cargo +nightly miri test --locked -p metamod-sdk-rs send_guard_releases_after_rust_unwind
 METAMOD_SANITIZE_LOADER=1 bash verify/linux-i686.sh
-python3 -m unittest discover -s verify/audit
+uv run --no-project --python ">=3.14" python -m unittest discover -s verify/audit
 ```
 
 These checks passed locally for this increment, including the two Miri

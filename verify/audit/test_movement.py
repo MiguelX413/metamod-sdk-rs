@@ -1,10 +1,16 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Synthetic transcript tests, not live engine evidence."""
 
 import copy
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 
 SPEC = importlib.util.spec_from_file_location(
@@ -15,6 +21,16 @@ SPEC.loader.exec_module(movement)
 
 
 class MovementTests(unittest.TestCase):
+    def test_digest_matches_sha256_for_empty_and_chunked_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "payload"
+            for payload in (b"", b"movement" * (256 * 1024)):
+                with self.subTest(size=len(payload)):
+                    path.write_bytes(payload)
+                    self.assertEqual(
+                        movement.digest(path), hashlib.sha256(payload).hexdigest()
+                    )
+
     def test_zero_exit_without_observations_is_incomplete(self):
         result = movement.analyze("basic", 0, b"")
         self.assertEqual(result["execution"], "INCOMPLETE")

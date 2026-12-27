@@ -1,5 +1,10 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Exercise prebuilt entity fixtures on isolated saved server copies."""
+
 import argparse
 import hashlib
 import json
@@ -39,7 +44,9 @@ def validate_transcript(data, probe="relationship"):
             raise RuntimeError(f"expected {expected} {phase} results, found {actual}")
 
 
-def run(base, plugin, fixture, output, engines=None, metamod="classic", probe="relationship"):
+def run(
+    base, plugin, fixture, output, engines=None, metamod="classic", probe="relationship"
+):
     if probe not in {"relationship", "appearance"}:
         raise ValueError("unknown entity probe")
     prefix = probe.upper()
@@ -67,37 +74,85 @@ def run(base, plugin, fixture, output, engines=None, metamod="classic", probe="r
         shutil.copy2(plugin, addon / "probe.so")
         shutil.copy2(fixture, addon / "fixture.so")
         (addon / "plugins.ini").write_text(
-            f"linux addons/{addon_name}/fixture.so\nlinux addons/{addon_name}/probe.so\n")
+            f"linux addons/{addon_name}/fixture.so\nlinux addons/{addon_name}/probe.so\n"
+        )
         (addon / "config.ini").write_text(
-            f"gamedll dlls/ricochet.so\nplugins_file addons/{addon_name}/plugins.ini\n")
+            f"gamedll dlls/ricochet.so\nplugins_file addons/{addon_name}/plugins.ini\n"
+        )
         manager_path = f"addons/{metamod}/dlls/metamod_i386.so"
         manager = stage / "ricochet" / manager_path
         if metamod == "classic":
             shutil.copy2(manager, manager.with_name("metamod.so"))
             manager_path = "addons/classic/dlls/metamod.so"
         liblist = stage / "ricochet/liblist.gam"
-        contents, replacements = re.subn(r'^gamedll_linux[ \t]+.*$',
-                                         f'gamedll_linux "{manager_path}"',
-                                         liblist.read_text(), flags=re.M)
+        contents, replacements = re.subn(
+            r"^gamedll_linux[ \t]+.*$",
+            f'gamedll_linux "{manager_path}"',
+            liblist.read_text(),
+            flags=re.M,
+        )
         if replacements != 1:
             raise ValueError(f"expected one gamedll_linux entry in {liblist}")
         liblist.write_text(contents)
-        arguments = ["./hlds_linux", "-console", "-insecure", "-nomaster", "-game", "ricochet",
-                     "-ip", "127.0.0.1", "-port", "27057", "+ip", "127.0.0.1", "+sv_lan", "1",
-                     "+maxplayers", "2", "+deathmatch", "1",
-                     "+localinfo", "mm_configfile", f"addons/{addon_name}/config.ini",
-                     "+localinfo", "mm_pluginsfile", f"addons/{addon_name}/plugins.ini",
-                     "+localinfo", "mm_gamedll", "dlls/ricochet.so", "+map", "rc_arena"]
+        arguments = [
+            "./hlds_linux",
+            "-console",
+            "-insecure",
+            "-nomaster",
+            "-game",
+            "ricochet",
+            "-ip",
+            "127.0.0.1",
+            "-port",
+            "27057",
+            "+ip",
+            "127.0.0.1",
+            "+sv_lan",
+            "1",
+            "+maxplayers",
+            "2",
+            "+deathmatch",
+            "1",
+            "+localinfo",
+            "mm_configfile",
+            f"addons/{addon_name}/config.ini",
+            "+localinfo",
+            "mm_pluginsfile",
+            f"addons/{addon_name}/plugins.ini",
+            "+localinfo",
+            "mm_gamedll",
+            "dlls/ricochet.so",
+            "+map",
+            "rc_arena",
+        ]
         log = output / f"{name}.log"
-        identity = {"argv": arguments, "environment": {"LD_LIBRARY_PATH": str(stage)},
-                    "sha256": component_hashes(stage,
-                               [stage / "hlds_linux", stage / "engine_i486.so", manager,
-                                stage / "ricochet/dlls/ricochet.so", addon / "probe.so", addon / "fixture.so"])}
-        (output / f"{name}.launch.json").write_text(json.dumps(identity, indent=2) + "\n")
+        identity = {
+            "argv": arguments,
+            "environment": {"LD_LIBRARY_PATH": str(stage)},
+            "sha256": component_hashes(
+                stage,
+                [
+                    stage / "hlds_linux",
+                    stage / "engine_i486.so",
+                    manager,
+                    stage / "ricochet/dlls/ricochet.so",
+                    addon / "probe.so",
+                    addon / "fixture.so",
+                ],
+            ),
+        }
+        (output / f"{name}.launch.json").write_text(
+            json.dumps(identity, indent=2) + "\n"
+        )
         with log.open("wb") as stream:
-            process = subprocess.Popen(arguments, cwd=stage, stdin=subprocess.PIPE,
-                                       stdout=stream, stderr=subprocess.STDOUT,
-                                       env={**os.environ, "LD_LIBRARY_PATH": str(stage)})
+            process = subprocess.Popen(
+                arguments,
+                cwd=stage,
+                stdin=subprocess.PIPE,
+                stdout=stream,
+                stderr=subprocess.STDOUT,
+                env={**os.environ, "LD_LIBRARY_PATH": str(stage)},
+            )
 
             def send(command):
                 offset = log.stat().st_size
@@ -114,20 +169,26 @@ def run(base, plugin, fixture, output, engines=None, metamod="classic", probe="r
                     if marker.encode() in data:
                         return
                     if process.poll() is not None:
-                        raise RuntimeError(f"server exited {process.returncode}; see {log}")
-                    time.sleep(.1)
+                        raise RuntimeError(
+                            f"server exited {process.returncode}; see {log}"
+                        )
+                    time.sleep(0.1)
                 raise TimeoutError(f"missing {marker}; see {log}")
 
             try:
                 wait(f"{prefix} READY")
                 send("version; meta version; meta list; meta game")
                 for visit in range(2):
-                    phases = [("prepare", "LIVE"), ("retire", "RETIRED"), ("reuse", "REUSED")]
+                    phases = [
+                        ("prepare", "LIVE"),
+                        ("retire", "RETIRED"),
+                        ("reuse", "REUSED"),
+                    ]
                     if probe == "appearance":
                         phases.insert(1, ("change", "CHANGED"))
                     for command, marker in phases:
                         if command == "reuse":
-                            time.sleep(.8)
+                            time.sleep(0.8)
                         offset = send(f"sdk_{probe}_{command}")
                         wait(f"{prefix} {marker} PASS", offset)
                     if visit == 0:
@@ -155,7 +216,9 @@ def run(base, plugin, fixture, output, engines=None, metamod="classic", probe="r
                     process.stdin.close()
                 except BrokenPipeError:
                     pass
-                (output / f"{name}.exit").write_text(f"exit_status={process.returncode}\n")
+                (output / f"{name}.exit").write_text(
+                    f"exit_status={process.returncode}\n"
+                )
         print(f"{name}: {probe} sequence passed, exit zero", flush=True)
 
 
@@ -165,10 +228,25 @@ if __name__ == "__main__":
     parser.add_argument("plugin", type=Path)
     parser.add_argument("fixture", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--engine", action="append", choices=("linux-hlds", "linux-rehlds"),
-                        help="select a saved engine; defaults to both")
-    parser.add_argument("--metamod", choices=("classic", "metamod-r"), default="classic")
-    parser.add_argument("--probe", choices=("relationship", "appearance"), default="relationship")
+    parser.add_argument(
+        "--engine",
+        action="append",
+        choices=("linux-hlds", "linux-rehlds"),
+        help="select a saved engine; defaults to both",
+    )
+    parser.add_argument(
+        "--metamod", choices=("classic", "metamod-r"), default="classic"
+    )
+    parser.add_argument(
+        "--probe", choices=("relationship", "appearance"), default="relationship"
+    )
     args = parser.parse_args()
-    run(*(path.resolve() for path in (args.saved_installs, args.plugin, args.fixture, args.output)),
-        engines=args.engine, metamod=args.metamod, probe=args.probe)
+    run(
+        *(
+            path.resolve()
+            for path in (args.saved_installs, args.plugin, args.fixture, args.output)
+        ),
+        engines=args.engine,
+        metamod=args.metamod,
+        probe=args.probe,
+    )

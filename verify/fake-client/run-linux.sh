@@ -164,7 +164,7 @@ for engine in "${engines[@]}"; do
     fi
     ((status == 0)) || exit "$status"
     if [[ $mode == precache ]]; then
-      python3 "$script_dir/../precaching/check-log.py" "$output/$engine.log"
+      uv run --script "$script_dir/../precaching/check-log.py" "$output/$engine.log"
       exit 0
     fi
     grep -q "^$marker PASS " "$output/$engine.log"

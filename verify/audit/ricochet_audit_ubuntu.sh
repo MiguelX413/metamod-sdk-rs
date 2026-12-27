@@ -168,8 +168,9 @@ done
 
 say() { printf '\n[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
 die() { echo "ERROR: $*" >&2; exit 1; }
+command -v uv >/dev/null || die "Install uv before running this script (https://docs.astral.sh/uv/getting-started/installation/)."
 validate_elf32() {
-  if ! python3 "$SCRIPT_DIR/elf.py" "$1"; then
+  if ! uv run --script "$SCRIPT_DIR/elf.py" "$1"; then
     file -- "$1" >&2 || true
     return 1
   fi
@@ -231,14 +232,14 @@ run_workspace_tests() {
 if (( WITH_RUST_TESTS )); then
   say "Running Rust workspace tests and Python audit-runner tests."
   ( cd "$REPO" && cargo test --workspace --locked )
-  ( cd "$REPO" && python3 -m unittest discover -s verify/audit -v )
+  ( cd "$REPO" && uv run --no-project --python ">=3.14" python -m unittest discover -s verify/audit -v )
 fi
 }
 
 check_memcheck_support() {
   if (( MEMCHECK )); then
     local help
-    help="$(python3 "$REPO/verify/audit/runner.py" run --help)" || die "Cannot inspect runner capabilities"
+    help="$(uv run --script "$REPO/verify/audit/runner.py" run --help)" || die "Cannot inspect runner capabilities"
     [[ $help == *--memcheck* ]] || die "This runner predates --memcheck. Select a newer clean checkout with --rerun-runner-checkout PATH."
   fi
 }
@@ -246,7 +247,7 @@ check_memcheck_support() {
 run_matrix_and_summary() {
 check_memcheck_support
 say "Running configured actual HLDS/ReHLDS audit matrix (${#ONLY_RUNTIMES[@]} explicit runtime filters)."
-RUNNER=(python3 "$REPO/verify/audit/runner.py" run "$RUNROOT/matrix.json" "$RUNROOT/report" --platform linux)
+RUNNER=(uv run --script "$REPO/verify/audit/runner.py" run "$RUNROOT/matrix.json" "$RUNROOT/report" --platform linux)
 ((CLIENT_WAIT == 0)) || RUNNER+=(--client-wait "$CLIENT_WAIT")
 ((PREPARE_ONLY == 0)) || RUNNER+=(--prepare-only)
 ((MEMCHECK == 0)) || RUNNER+=(--memcheck)
@@ -373,7 +374,7 @@ PY_SUMMARY
 say "Finished: audit exit status $STATUS"
 CERTIFY_STATUS=0
 if [[ -n $CERTIFY_PROFILE ]]; then
-  if python3 "$REPO/verify/audit/runner.py" certify "$RUNROOT/report/report.json" \
+  if uv run --script "$REPO/verify/audit/runner.py" certify "$RUNROOT/report/report.json" \
     "$CERTIFY_PROFILE" "$RUNROOT/certification"; then
     say "Certification passed: $RUNROOT/certification/certificate.md"
   else
@@ -396,7 +397,7 @@ if ((STATUS != 0)); then
     read -r -p 'Also create manually launchable isolated copies? [y/N]: ' manual_answer
     if [[ $manual_answer =~ ^[Yy]([Ee][Ss])?$ ]]; then
       say "Preparing individual servers for manual console auditing."
-      python3 "$REPO/verify/audit/runner.py" run "$RUNROOT/matrix.json" \
+      uv run --script "$REPO/verify/audit/runner.py" run "$RUNROOT/matrix.json" \
         "$RUNROOT/manual" --platform linux --prepare-only || true
       echo "Manual server commands and working directories are in $RUNROOT/manual/*/launch.json"
     fi
@@ -819,7 +820,7 @@ say "Creating standalone, separate HLDS and ReHLDS snapshots."
 # The staging helper materializes validated internal links and the narrowly
 # allowed SDL2 fallback. The runner requires the resulting tree to contain no links.
 stage_installation() {
-  python3 "$SCRIPT_DIR/staging.py" "$1" "$2" "$3"
+  uv run --script "$SCRIPT_DIR/staging.py" "$1" "$2" "$3"
 }
 stage_installation "$BASE" "$INSTALLS/linux-hlds" /usr/lib/i386-linux-gnu/libSDL2-2.0.so.0
 stage_installation "$BASE" "$INSTALLS/linux-rehlds" /usr/lib/i386-linux-gnu/libSDL2-2.0.so.0

@@ -129,7 +129,7 @@ alongside new binaries. Transfer both shared libraries and
 trusted snapshots and runtime dependencies, no Rust or C++ tools are needed:
 
 ```bash
-python3 run-linux.py \
+uv run --script run-linux.py \
   "$HOME/ricochet-audit-lab/runs/20261122T115759Z-6890/installs" \
   ./libentity_relationships.so ./relationship_fixture.so \
   "$HOME/entity-relationships-new-run"
@@ -144,7 +144,7 @@ their binaries instead of replacing their logs with retry results.
 To run only ReHLDS with Metamod-R, using one server copy:
 
 ```bash
-python3 run-linux.py \
+uv run --script run-linux.py \
   "$HOME/ricochet-audit-lab/runs/20261122T115759Z-6890/installs" \
   ./libentity_relationships.so ./relationship_fixture.so \
   "$HOME/entity-relationships-mmr-new-run" \

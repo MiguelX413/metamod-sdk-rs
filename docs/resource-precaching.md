@@ -210,5 +210,5 @@ Do not connect clients during this controlled test. To recheck a preserved
 transcript without a server:
 
 ```bash
-python3 verify/precaching/check-log.py /path/to/linux-hlds.log
+uv run --script verify/precaching/check-log.py /path/to/linux-hlds.log
 ```

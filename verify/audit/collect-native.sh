@@ -26,5 +26,5 @@ if (folder / 'build.json').exists():
         build_sha256=sha(folder / 'build.json'), logs={'loader.log': sha(folder / 'loader.log')})
 (folder / 'runtime.json').write_text(json.dumps(runtime) + '\n')
 PYTHON
-python3 verify/audit/runner.py import "$output/runtime.json" "$output/report" \
+uv run --script verify/audit/runner.py import "$output/runtime.json" "$output/report" \
     "$output/loader.log" --native-fixture --require-native-suite

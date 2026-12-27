@@ -5,6 +5,17 @@ for recorded results and [interpretation](#interpretation) for their scope.
 
 `metamod-audit` is a resident Metamod plugin built on the public SDK. It uses normal GameDLL hooks, ordinary server commands, and owned SDK snapshots. The Python runner copies an operator-supplied installation, selects one Metamod and one GameDLL, and collects the plugin's observations. The C++ fixture exercises adversarial SDK paths with controlled native inputs.
 
+Python files declare Python 3.14+ and their dependencies using PEP 723 inline
+metadata. Run entry points with `uv run --script PATH.py`; the scripts currently
+use only the standard library. Test discovery uses
+`uv run --no-project --python ">=3.14" python -m unittest discover -s verify/audit -v`.
+Install uv on the audit account's PATH before using the Ubuntu wrappers;
+their apt step does not install it.
+The wrappers still use `python3` for embedded snippets, so keep system Python
+installed. uv may download a suitable interpreter if one is unavailable; provision
+Python in advance for offline hosts. Saved reruns still use their pinned runner
+revision and artifacts.
+
 ## Matrix and prerequisites
 
 | Engine | Manager | Priority |
@@ -22,7 +33,7 @@ You need:
 
 - A dedicated local test installation provisioned through Valve's Steam tooling, with legal copies of the appropriate mod assets, maps and stock GameDLL. SteamCMD users can provision Half-Life Dedicated Server (app 90) in a dedicated directory and select the appropriate mod. Check the installed files and the server's `version` output before configuring the matrix. The runner has no download step. [Valve SteamCMD documentation](https://developer.valvesoftware.com/wiki/SteamCMD)
 - Independently provisioned x86 manager binaries and an x86 GameDLL for every selected row. Build `ricochet-updated` from the chosen revision and record that revision and build details. The upstream project targets VS2019, is archived, and provides no guarantee for a particular Linux build. Leave an unavailable build explicitly untested. [Classic Metamod source](https://github.com/alliedmodders/metamod-hl1) · [ricochet-updated source](https://github.com/twhl-community/ricochet-updated)
-- Python 3.10+ and a host able to execute its OS's x86 binaries. Linux needs the installation's 32-bit runtime dependencies. Windows needs its GameDLL and Metamod dependencies. For `--build`, install the Rust i686 target and the repo's normal C/C++/libclang prerequisites, including the x86 Windows SDK on Windows. The Windows build uses the same MSVC target as the existing ABI checks.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), Python 3.14+, and a host able to execute its OS's x86 binaries. Linux needs the installation's 32-bit runtime dependencies. Windows needs its GameDLL and Metamod dependencies. For `--build`, install the Rust i686 target and the repo's normal C/C++/libclang prerequisites, including the x86 Windows SDK on Windows. The Windows build uses the same MSVC target as the existing ABI checks.
 - Trusted, stand-alone test binaries and configs, sufficient space for a full copy, and an unused loopback server port. The copied server executes its own startup configs, so use an installation with clean test configs and no external redirects, credentials, custom startup scripts or unrelated plugins. Staging provides filesystem isolation from the source installation through copying. It is a test environment, not an OS security sandbox. Use a separate OS account or VM if the runtime needs stronger isolation.
 
 ## Configure and run
@@ -41,8 +52,8 @@ ABI, while library loading is checked during the actual server run.
 From the repository root:
 
 ```sh
-python3 verify/audit/runner.py template --hldm > /path/to/local/matrix.json
-python3 verify/audit/runner.py run /path/to/local/matrix.json /path/to/new/report-dir \
+uv run --script verify/audit/runner.py template --hldm > /path/to/local/matrix.json
+uv run --script verify/audit/runner.py run /path/to/local/matrix.json /path/to/new/report-dir \
   --only linux-hlds-classic-stock --build
 ```
 
@@ -106,7 +117,7 @@ from a clean runner checkout, writing the report outside the checkout. Keep
 `events.jsonl` and the original transcripts. Then evaluate a profile:
 
 ```sh
-python3 verify/audit/runner.py certify /path/to/report-dir/report.json core /path/to/certification
+uv run --script verify/audit/runner.py certify /path/to/report-dir/report.json core /path/to/certification
 ```
 
 The command writes `certificate.json` and `certificate.md` in a new
@@ -255,8 +266,8 @@ plugin provenance intact. The `all` suite includes the new probe;
 `mm_audit_run state` exercises it separately for diagnosis.
 
 ```bash
-python3 verify/audit/runner.py run /path/to/updated-matrix.json /path/to/new-report --platform linux
-python3 verify/audit/runner.py certify /path/to/new-report/report.json server-state /path/to/new-certificate
+uv run --script verify/audit/runner.py run /path/to/updated-matrix.json /path/to/new-report --platform linux
+uv run --script verify/audit/runner.py certify /path/to/new-report/report.json server-state /path/to/new-certificate
 ```
 
 The same profile is available on Windows and through the Ubuntu wrapper's
@@ -319,9 +330,9 @@ the live report with its per-runtime `events.jsonl` files still beside it
 and the matrix used for the run.
 
 ```sh
-python3 verify/audit/runner.py export-certification \
+uv run --script verify/audit/runner.py export-certification \
   /path/to/run/report/report.json /path/to/run/matrix.json core ./bundle
-python3 verify/audit/runner.py verify-certification ./bundle
+uv run --script verify/audit/runner.py verify-certification ./bundle
 ```
 
 Export requires every row in the report to certify. It copies the original
@@ -388,7 +399,7 @@ In the dedicated server console:
 Import one run's transcript and optional structured operator findings into a new report directory:
 
 ```sh
-python3 verify/audit/runner.py import prepared/ID/runtime.json imported/ console.log shutdown.log \
+uv run --script verify/audit/runner.py import prepared/ID/runtime.json imported/ console.log shutdown.log \
   --manual operator-findings.json
 ```
 
@@ -408,8 +419,8 @@ The plugin emits one `MM_AUDIT `-prefixed, versioned JSON record per observation
 Classification is independent of result. Automatic observations are scoped to the exact runtime and classified as **Implementation-specific behavior**. **Verified portable behavior** requires corroborating observations across the claimed platforms and versions. **Unverified host assumption** covers contracts that safe SDK observations cannot establish. Confirm a failure's cause before attributing an **SDK defect** or **Host defect**. Use **Unsupported configuration** for documented or evidenced exclusions, including the exact affected version range. A missing executable alone only establishes lack of coverage.
 
 ```sh
-python3 verify/audit/runner.py compare report-dir/report.json
-python3 verify/audit/runner.py compare previous/report.json current/report.json
+uv run --script verify/audit/runner.py compare report-dir/report.json
+uv run --script verify/audit/runner.py compare previous/report.json current/report.json
 ```
 
 One report compares its runtimes. Two reports compare stable runtime IDs across runs and distinguish PASS-to-FAIL regressions from coverage loss. Same-result differences in trace fractions and optional identity or lag evidence can be legitimate across maps and GameDLLs. To annotate known result transitions, pass `--allowances FILE` with a JSON array. Entries specify `test`, `before`, `after`, `reason`, and either `runtime` for historical comparison or `left` and `right` for a matrix comparison. Allowances annotate differences without changing the underlying results.
@@ -423,9 +434,9 @@ One report compares its runtimes. Two reports compare stable runtime IDs across 
 | Hook results and reentrancy | Lag pre/post delivery and original result availability, with ignored return decisions. | C++ asserts fixture hook status and nested-delivery ordering. The safe plugin has no result-slot or native pointer inspection. |
 | Shutdown and cleanup | Cleanup and destructor entry if `GameShutdown` is forwarded. | The native fixture asserts no later command dispatch, and existing tests cover shutdown during an FFI call and panicking cleanup. |
 
-Run `python3 -m unittest discover -s verify/audit -v` for reporting and process fixtures. The ordinary repository CI builds and loads the audit plugin in the Linux i686 and Windows x86 ABI checks. Linux retains the loader ASan/UBSan/LSan run and the combined Rust/C++ ASan run. No Valve runtime is needed for these tests. Those checks exercise adversarial scenarios without using a real server as a fault-injection tool.
+Run `uv run --no-project --python ">=3.14" python -m unittest discover -s verify/audit -v` for reporting and process fixtures. The ordinary repository CI builds and loads the audit plugin in the Linux i686 and Windows x86 ABI checks. Linux retains the loader ASan/UBSan/LSan run and the combined Rust/C++ ASan run. No Valve runtime is needed for these tests. Those checks exercise adversarial scenarios without using a real server as a fault-injection tool.
 
-The optional **GoldSrc runtime audit** workflow is dispatch-only on a provisioned self-hosted runner with the `goldsrc-audit` label. Enable `GOLDSRC_AUDIT_ENABLED` and configure the applicable `GOLDSRC_AUDIT_LINUX_CONFIG` or `GOLDSRC_AUDIT_WINDOWS_CONFIG` path. Provision Git, Python, PowerShell, the target Rust toolchain, and the corresponding native build dependencies. The workflow uploads structured reports only. Keep raw logs and dumps on the authorized runner since diagnostics can contain local process data.
+The optional **GoldSrc runtime audit** workflow is dispatch-only on a provisioned self-hosted runner with the `goldsrc-audit` label. Enable `GOLDSRC_AUDIT_ENABLED` and configure the applicable `GOLDSRC_AUDIT_LINUX_CONFIG` or `GOLDSRC_AUDIT_WINDOWS_CONFIG` path. Provision Git, uv, Python, PowerShell, the target Rust toolchain, and the corresponding native build dependencies. The workflow uploads structured reports only. Keep raw logs and dumps on the authorized runner since diagnostics can contain local process data.
 
 When adding a probe, use a stable `*.vN` identifier with an explicit expectation. Bump its identifier version if the expectation changes. Add the scenario to the native harness when safe public callbacks cannot establish it, and exercise its reporting path. Cross-runtime behavior tests and sanitizer runs can expose contract violations, but successful observations cannot prove that the host always supplies valid native pointers or that every interleaving is memory-safe.
 
@@ -459,7 +470,7 @@ The C++ loader emits `MM_AUDIT_NATIVE` records after selected assertions complet
 
    ```sh
    bash verify/audit/collect-native.sh ./target/audit-native-first linux-i686-local
-   python3 verify/audit/runner.py run /path/to/local/linux-baseline.json ./target/audit-live-first \
+   uv run --script verify/audit/runner.py run /path/to/local/linux-baseline.json ./target/audit-live-first \
      --only linux-hlds-classic-stock --build
    ```
 
@@ -470,7 +481,7 @@ The [console fixture provenance](../verify/audit/fixtures/README.md) distinguish
 
 ## CI evidence and comparison exit status
 
-Hosted Linux ABI jobs archive their loader and combined sanitizer transcripts with the JSONL and aggregate reports. Windows x86 archives the equivalent ABI and loader transcript and runs the Toolhelp test with the installed Python. The strict importer requires every probe in `runner.py`'s `NATIVE_SUITE` exactly once, a complete audit-plugin command protocol, and both shutdown records. Loader failures and incomplete evidence remain visible even when some assertions completed. The native evidence jobs use the local C++ loader and require no GoldSrc installation.
+Hosted Linux ABI jobs archive their loader and combined sanitizer transcripts with the JSONL and aggregate reports. Windows x86 archives the equivalent ABI and loader transcript and runs the Toolhelp test through uv with the installed Python. The strict importer requires every probe in `runner.py`'s `NATIVE_SUITE` exactly once, a complete audit-plugin command protocol, and both shutdown records. Loader failures and incomplete evidence remain visible even when some assertions completed. The native evidence jobs use the local C++ loader and require no GoldSrc installation.
 
 Comparison JSON separates **severity**, **comparability**, and **attribution**. Historical failure or coverage loss exits with status 1, including a newly failing probe across host configuration drift. An allowance records the expected difference and its rationale. The original result, evidence, and severity still affect the exit status. Host drift limits attribution and cannot establish an SDK regression. Matrix comparisons also surface each failing row independently of row order. Invalid comparison input exits with status 2.
 
@@ -508,9 +519,9 @@ sha256sum "$OLD/libmetamod_audit.so"
 # Compare this hash with the saved matrix/build manifest before continuing.
 # The first six-row run used cd510851d4ec735b5434a5ae911b1ff41e78a70338fa4d0a80badb3a00b79714.
 
-python3 "$SDK/verify/audit/runner.py" run "$OLD/matrix.json" "$NEW/classic-rehlds" \
+uv run --script "$SDK/verify/audit/runner.py" run "$OLD/matrix.json" "$NEW/classic-rehlds" \
   --platform linux --only linux-rehlds-classic-stock --only linux-rehlds-classic-updated
-python3 "$SDK/verify/audit/runner.py" certify "$NEW/classic-rehlds/report.json" \
+uv run --script "$SDK/verify/audit/runner.py" certify "$NEW/classic-rehlds/report.json" \
   core "$NEW/classic-rehlds-cert"
 ```
 
@@ -531,7 +542,7 @@ using the same matrix and artifact. The runner retains the staged files
 and records `launch.json` for each row.
 
 ```bash
-python3 "$SDK/verify/audit/runner.py" run "$OLD/matrix.json" "$NEW/diagnostic" \
+uv run --script "$SDK/verify/audit/runner.py" run "$OLD/matrix.json" "$NEW/diagnostic" \
   --platform linux --prepare-only \
   --only linux-hlds-classic-stock --only linux-rehlds-metamod-r-stock
 ```
@@ -545,6 +556,10 @@ debugging child processes.
 
 ```bash
 cat >"$NEW/diagnose.py" <<'PY'
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 import json
 import os
 from pathlib import Path
@@ -573,8 +588,8 @@ PY
 
 VALVE="$NEW/diagnostic/linux-hlds-classic-stock"
 MMR="$NEW/diagnostic/linux-rehlds-metamod-r-stock"
-python3 "$NEW/diagnose.py" "$VALVE/launch.json" trace >"$NEW/valve-open-trace.log" 2>&1
-python3 "$NEW/diagnose.py" "$MMR/launch.json" gdb >"$NEW/metamod-r-gdb.log" 2>&1
+uv run --script "$NEW/diagnose.py" "$VALVE/launch.json" trace >"$NEW/valve-open-trace.log" 2>&1
+uv run --script "$NEW/diagnose.py" "$MMR/launch.json" gdb >"$NEW/metamod-r-gdb.log" 2>&1
 ```
 
 For Valve HLDS, return `launch.json`, the original stdout/stderr, the open
@@ -681,8 +696,8 @@ sha256sum "$ARTIFACTS/libmetamod_audit.so"
 run_core() {
   local output="$1"
   shift
-  python3 "$SDK/verify/audit/runner.py" run "$NEW/matrix.json" "$NEW/$output" --platform linux "$@" &&
-    python3 "$SDK/verify/audit/runner.py" certify "$NEW/$output/report.json" core "$NEW/$output-cert"
+  uv run --script "$SDK/verify/audit/runner.py" run "$NEW/matrix.json" "$NEW/$output" --platform linux "$@" &&
+    uv run --script "$SDK/verify/audit/runner.py" certify "$NEW/$output/report.json" core "$NEW/$output-cert"
 }
 run_core stock --only linux-rehlds-metamod-r-stock
 # After stock certifies:
@@ -694,7 +709,7 @@ run_core full
 Each invocation uses fresh isolated staging and keeps earlier evidence.
 The runner checkout may differ from the artifact build checkout. Do not
 use bootstrap `--rerun` to substitute the new binary into an old run.
-Ubuntu only needs the prebuilt binaries, Python and runtime dependencies
+Ubuntu only needs the prebuilt binaries, uv, Python and runtime dependencies
 for these commands. If the stock row still faults before readiness,
 collect the GDB evidence described above for the new artifact.
 
@@ -718,10 +733,10 @@ SDK="$HOME/metamod-sdk-rs-audit-fix"
 OLD="$HOME/ricochet-audit-lab/runs/ACTUAL_RUN_ID"
 OUT="$(mktemp -d "$HOME/ricochet-valve-retest.XXXXXX")"
 
-python3 "$SDK/verify/audit/runner.py" run "$OLD/matrix.json" "$OUT/audit" \
+uv run --script "$SDK/verify/audit/runner.py" run "$OLD/matrix.json" "$OUT/audit" \
   --platform linux --only linux-hlds-classic-stock --only linux-hlds-classic-updated
 
-python3 "$SDK/verify/audit/runner.py" certify "$OUT/audit/report.json" core "$OUT/certification"
+uv run --script "$SDK/verify/audit/runner.py" certify "$OUT/audit/report.json" core "$OUT/certification"
 ```
 
 Check both rows in `certificate.md` for **CERTIFIED** under core v2.

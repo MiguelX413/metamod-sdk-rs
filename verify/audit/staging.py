@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Materialize a server snapshot without dereferencing arbitrary source links."""
 
 import argparse
@@ -67,19 +71,30 @@ def snapshot_plan(root, replacement):
                     if entry == root / SDL_NAME and link in {SDL_ABI, f"./{SDL_ABI}"}:
                         target = replacement
                     else:
-                        raise ValueError(f"Unresolved symlink: {entry} -> {link}") from error
+                        raise ValueError(
+                            f"Unresolved symlink: {entry} -> {link}"
+                        ) from error
                 except (OSError, ValueError) as error:
                     raise ValueError(f"{entry} -> {link}: {error}") from error
                 if target == replacement:
                     if not target.is_file():
-                        raise ValueError(f"{entry} -> {link}. Install libsdl2-2.0-0:i386 or restore the original link target.")
+                        raise ValueError(
+                            f"{entry} -> {link}. Install libsdl2-2.0-0:i386 or restore the original link target."
+                        )
                     with target.open("rb") as stream:
                         validate_shared_object(stream.read(ELF32_HEADER_SIZE), target)
-                    dynamic = subprocess.check_output(["readelf", "-d", "--", str(target)], text=True,
-                                                      env={**os.environ, "LC_ALL": "C"})
-                    if not any("(SONAME)" in line and line.rstrip().endswith(f"[{SDL_ABI}]")
-                               for line in dynamic.splitlines()):
-                        raise ValueError(f"{entry} -> {link}. Replacement lacks the SDL2 ABI SONAME: {target}")
+                    dynamic = subprocess.check_output(
+                        ["readelf", "-d", "--", str(target)],
+                        text=True,
+                        env={**os.environ, "LC_ALL": "C"},
+                    )
+                    if not any(
+                        "(SONAME)" in line and line.rstrip().endswith(f"[{SDL_ABI}]")
+                        for line in dynamic.splitlines()
+                    ):
+                        raise ValueError(
+                            f"{entry} -> {link}. Replacement lacks the SDL2 ABI SONAME: {target}"
+                        )
                     yield destination, target, "sdl"
                     continue
             mode = target.lstat().st_mode
@@ -92,6 +107,7 @@ def snapshot_plan(root, replacement):
                 yield destination, target, "file"
             else:
                 raise ValueError(f"unexpected special file: {entry}")
+
     return list(walk(root, Path(), {root}))
 
 
@@ -105,7 +121,9 @@ def open_source(root_fd, parts):
             child = os.open(part, os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
             os.close(directory)
             directory = child
-        fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        fd = os.open(
+            parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory
+        )
         with os.fdopen(fd, "rb") as stream:
             if not stat.S_ISREG(os.fstat(fd).st_mode):
                 raise ValueError("source file changed to a special file during staging")
@@ -131,7 +149,10 @@ def stage(source, destination, replacement):
                 shutil.copyfile(target, output)
                 output.chmod(0o755)
             else:
-                with open_source(fd, target.relative_to(root).parts) as stream, output.open("xb") as copy:
+                with (
+                    open_source(fd, target.relative_to(root).parts) as stream,
+                    output.open("xb") as copy,
+                ):
                     shutil.copyfileobj(stream, copy)
                     info = os.fstat(stream.fileno())
                     output.chmod(stat.S_IMODE(info.st_mode) & 0o777)

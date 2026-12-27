@@ -27,6 +27,8 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
+      - name: Check uv installation
+        run: uv --version
       - name: Audit configured local installations
         shell: pwsh
         run: |
@@ -39,7 +41,7 @@ jobs:
           $output = Join-Path $env:RUNNER_TEMP "goldsrc-audit-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           $env:GOLDSRC_AUDIT_OUTPUT = $output
           "GOLDSRC_AUDIT_OUTPUT=$output" >> $env:GITHUB_ENV
-          python verify/audit/runner.py run $config $output --build --platform $env:GOLDSRC_AUDIT_PLATFORM
+          uv run --script verify/audit/runner.py run $config $output --build --platform $env:GOLDSRC_AUDIT_PLATFORM
           exit $LASTEXITCODE
       - name: Preserve structured reports
         if: always() && env.GOLDSRC_AUDIT_OUTPUT != ''
