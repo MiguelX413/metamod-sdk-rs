@@ -116,13 +116,17 @@ additional contracts:
   Checks after return detect observed invalidation; they cannot protect native
   accesses that already happened before return.
 
-Portable Metamod has no exclusive movement acquisition interface. A general
-safe submit method is therefore not justified by these results. The next
-increment should investigate a scoped controller behind explicit unsafe host
-opt-in, with owned validated input and guarded dispatch. It must not imply
-that the existing fake-client setup opt-in satisfies the extra obligations.
-A minimal fake-client movement demo and live SDK dispatch tests belong to that
-increment. No movement-specific SDK panic/reentry guarantees are claimed yet.
+Portable Metamod has no exclusive movement acquisition interface. These
+results do not yet justify a general safe submit method. Determine which
+requirements the SDK can enforce through call-phase restrictions, reentry
+guards and deferred lifecycle operations, and what host evidence is needed
+for the remainder.
+
+The target is a safe movement interface backed by those contracts. An unsafe
+experimental controller alone would not complete that goal. Keep unsupported
+paths raw or restrict the supported hosts until the contracts are established.
+The existing fake-client setup opt-in does not establish movement safety.
+See the [pending milestones](roadmap.md#fake-client-inputcontrol-milestones).
 
 ## Fixtures and verification
 

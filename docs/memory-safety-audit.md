@@ -4,6 +4,28 @@ For the contracts, see the [boundary review](#unsafe-boundary-review). To reprod
 checks, use the [fixtures](#controlled-rust-and-native-fixtures) or
 [live Linux instrumentation](#instrument-an-existing-linux-matrix).
 
+## Audit goals
+
+The goal is a memory-safe SDK interface with explicit, defensible native host
+contracts. Establish those contracts through documentation, implementation
+review and targeted experiments where the documentation is insufficient.
+Enforce requirements in the SDK wherever possible, including across reentry
+and shutdown. Every safe operation must remain memory-safe for all allowed
+uses of its Rust interface under the stated host contracts.
+
+Resource management is part of the audit: prevent unintended leaks, unbounded
+growth, double cleanup and premature deallocation. Reclaim owned resources
+when it is safe to do so. Document ownership, capacity limits and the required
+lifetime of retained SDK registration storage. Process-lifetime storage is
+not a blanket exemption from leak checks. Keep leak detection enabled where
+supported, with exemptions limited to identified retained allocations.
+
+Experimental results support these arguments and can disprove assumptions;
+passing cases cannot prove every possible execution safe. An unsafe opt-in
+states caller obligations; it does not establish native host guarantees or
+replace work toward a safe interface. Unresolved requirements must limit the
+supported operations or hosts.
+
 The **memory-safety v1** evidence format keeps three independent assessments.
 It has no aggregate pass or memory-safety badge.
 

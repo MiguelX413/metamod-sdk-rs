@@ -5,6 +5,21 @@ native validation, and make distribution reproducible. The feature backlog
 below can ship in later releases. The [API and host matrix](support-matrix.md)
 proposes the initial scope; release dates remain open.
 
+## Safety and resource-management goals
+
+Build a memory-safe Rust interface to GoldSrc and Metamod. Establish native
+contracts through source review and targeted experiments where documentation
+is insufficient, and enforce lifetime, ownership, thread and reentry rules
+inside the SDK wherever possible. Safe calls must not depend on undocumented
+precautions by plugin authors.
+
+Prevent unintended leaks, unbounded growth and cleanup failures. Reclaim owned
+resources when safe; document ownership, capacity limits and required lifetimes
+for storage retained by native code.
+The [audit goals](memory-safety-audit.md#audit-goals) define these requirements.
+Tests and certificates provide evidence; an unsafe opt-in alone does not
+complete the goal of a safe interface.
+
 ## Development priorities
 
 Focus on game-agnostic SDK features and their validation:
@@ -23,8 +38,9 @@ Focus on game-agnostic SDK features and their validation:
    Resource lookup, generic downloads and event precaching remain raw.
    Fake-client input now has a [native contract investigation](fake-client-input.md)
    on Valve HLDS and ReHLDS with a test GameDLL. Nested movement, session
-   replacement and synchronous map retirement require explicit native ownership
-   contracts; a scoped, unsafe-opt-in SDK controller is the next input increment.
+   replacement and synchronous map retirement expose unresolved lifetime and
+   reentry requirements. Next determine which the SDK can enforce before
+   designing a safe controller.
 3. Expand typed hooks as those capabilities need them. Keep ReHLDS extensions
    optional and retain portable behavior where the native interface permits it.
 
@@ -64,10 +80,14 @@ This roadmap does not change their verdicts.
   replacement receiving old input, and two synchronous-map-change crashes.
 - [x] Expose raw `usercmd_t` layout and movement callback aliases; add shared
   x86 layout/signature checks and deterministic transcript regressions.
-- [ ] Add validated owned input and scoped SDK dispatch only under an explicit
-  unsafe host contract for native movement ownership and player/map lifetimes.
-  Test nested SDK calls, validation-time reentry, panic and shutdown handling,
-  queued removal and stale sessions without accessing invalid native memory.
+- [ ] Investigate whether the SDK can enforce movement ownership and player/map
+  lifetimes through call-phase restrictions, reentry guards and deferred
+  lifecycle operations. Identify remaining host contracts and the evidence
+  needed to justify them.
+- [ ] Expose validated owned input and safe scoped dispatch only when those
+  contracts are defensible. Test nested calls, validation-time reentry, panic,
+  shutdown, queued removal and stale sessions. An unsafe experimental path
+  alone does not complete this milestone.
 - [ ] Verify actual SDK movement and button delivery against supported GameDLLs,
   including stock Ricochet separately. The test GameDLL uses synthetic physics.
 - [ ] Validate Win32 and any additional manager/host configurations before
