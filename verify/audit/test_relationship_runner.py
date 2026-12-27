@@ -85,10 +85,14 @@ class RelationshipRunnerTests(unittest.TestCase):
                 runner.validate_transcript(data, "appearance")
 
     def test_manager_selection_and_default_engines(self):
-        for manager, engines, probe in [("classic", None, "relationship"),
-                                         ("metamod-r", ["linux-rehlds"], "relationship"),
-                                         ("classic", None, "appearance")]:
-            with self.subTest(manager=manager), tempfile.TemporaryDirectory() as temporary:
+        cases = (
+            ("classic", None, "relationship"),
+            ("metamod-r", ["linux-rehlds"], "relationship"),
+            ("classic", None, "appearance"),
+            ("metamod-r", ["linux-rehlds"], "appearance"),
+        )
+        for manager, engines, probe in cases:
+            with self.subTest(manager=manager, probe=probe), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
                 base = root / "installs"
                 paths = ["hlds_linux", "engine_i486.so", "ricochet/dlls/ricochet.so",

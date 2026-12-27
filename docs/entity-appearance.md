@@ -1,19 +1,21 @@
 # Entity appearance live tests
 
 On 2026-11-29, owned appearance snapshots passed on two isolated Linux i686
-servers with classic Metamod 1.21.1-am and stock Ricochet. Both processes
-exited zero; no test servers remained running. No clients were connected.
+servers with classic Metamod 1.21.1-am and stock Ricochet. A 2026-12-26
+follow-up passed on ReHLDS with Metamod-R 1.3.0.149 and the same GameDLL.
+All three processes exited zero; no test servers remained running after the
+runs. No clients were connected.
 
-| Runtime | `rc_arena` | `rc_deathmatch` | Map transition |
+| Engine and manager | `rc_arena` | `rc_deathmatch` | Map transition |
 | --- | --- | --- | --- |
-| Valve HLDS build 8684 | Model 28 → 29; slot 134 reused, serial 0 → 1 | Model 36 → 37; slot 86 reused, serial 0 → 1 | Old handles rejected; saved data unchanged |
-| ReHLDS 3.15.0.896-dev (`1963001`) | Model 2 → 3; slot 134 reused, serial 0 → 1 | Model 2 → 3; slot 86 reused, serial 0 → 1 | Old handles rejected; saved data unchanged |
+| Valve HLDS build 8684 + classic Metamod | Model 28 → 29; slot 134 reused, serial 0 → 1 | Model 36 → 37; slot 86 reused, serial 0 → 1 | Old handles rejected; saved data unchanged |
+| ReHLDS 3.15.0.896-dev (`1963001`) + classic Metamod | Model 2 → 3; slot 134 reused, serial 0 → 1 | Model 2 → 3; slot 86 reused, serial 0 → 1 | Old handles rejected; saved data unchanged |
+| ReHLDS 3.15.0.896-dev (`1963001`) + Metamod-R 1.3.0.149 (`603a257`) | Model 2 → 3; slot 134 reused, serial 0 → 1 | Model 2 → 3; slot 86 reused, serial 0 → 1 | Old handles rejected; saved data unchanged |
 
 These are uninstrumented feature observations on identified binaries, separate
-from core v2 certification and memory-safety evidence. Metamod-R, Win32, other
-GameDLLs and client rendering were not tested here. Forced reentry during a
-string lookup remains covered by controlled Rust/Miri and native fixtures,
-not these live runs. See the [appearance contracts](memory-safety-audit.md#entity-appearance-contracts).
+from core v2 certification and memory-safety evidence. Win32, other GameDLLs and
+client rendering remain unverified. Forced reentry during string lookup is
+covered by controlled Rust/Miri and native fixtures, not these live runs. See the [appearance contracts](memory-safety-audit.md#entity-appearance-contracts).
 
 ## Assertions
 
@@ -44,7 +46,7 @@ only safe SDK calls. On each map it checks:
 Each final transcript contains two each of `APPEARANCE LIVE PASS`,
 `CHANGED PASS`, `RETIRED PASS`, and `REUSED PASS`, and one `MAP PASS`, with no
 `APPEARANCE FAIL`. Counts, exit records, transferred artifact hashes, and staged
-component hashes were checked independently after both processes stopped.
+component hashes were checked independently after each process stopped.
 Observed model indices are map/host-specific integers, not portable resource IDs.
 
 The fixture reserves capacity before creating entities, bounds reuse attempts
@@ -83,6 +85,35 @@ the audit host.
 | Valve transcript | `d279c1a86e96a2ebee918c35ad9103b2d934aa1ba8c0335401aa8d5a243d1e61` |
 | ReHLDS transcript | `41fce7fb432465030b920662e4914321da6cb454fae8da860b3cdfe42dd760c4` |
 
+## Metamod-R follow-up
+
+The follow-up used a fresh copy of the saved ReHLDS installation with
+Metamod-R 1.3.0.149. The probe, native fixture and original build manifest
+matched the classic runs byte for byte. No rebuild or new clean-build
+provenance is claimed. The launcher, engine and stock GameDLL hashes also
+matched the earlier ReHLDS run.
+
+Evidence is under `~/entity-appearance-mmr.zq8frs9j/`. `run/` contains the
+isolated server, transcript, launch metadata, component hashes and zero exit
+record. `summary.json` records independently checked hashes, snapshots and
+marker order. Both map suites passed, with the transition result between
+them: `LIVE`, `CHANGED`, `RETIRED`, `REUSED`, `MAP`, then the four map-suite
+results again. There were no fixture failure markers. The runner also exited
+zero, and no test server remained running.
+
+The executed runner came from commit
+`1ad62f41e9dadfa2e6721d95a49f61efc2da3fe3`; its separate revision and hash are
+recorded in `runner-provenance.json`. It includes the portable metadata-path
+fix added after the initial classic runs. This runner revision does not
+replace the probe/fixture build provenance above.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Metamod-R module | `8bed09c362f6d9019ce7d88b9a19d1ad08eca26bf46c0ed32604fbea2d7ba7a9` |
+| ReHLDS/Metamod-R transcript | `9c76e4366be153726a51b050d138a32d3c8373dc081d9e91b340bd43dd92ef21` |
+| Launch metadata | `026dfdb129c770463e249137f8dced08d1493ec318db9ba8f263f3dcc3d70762` |
+| Executed follow-up runner | `8742ee12b566b1abd4881f49ac9818e5a4ca2164a64dda17af00f448dfca5c37` |
+
 ## Reproduce
 
 On the development machine, with pinned submodules and the Linux i686 build
@@ -105,11 +136,23 @@ python3 run-linux.py \
   "$HOME/entity-appearance-new-run" --probe appearance
 ```
 
+For ReHLDS with Metamod-R only, use a separate output directory and the same
+prebuilt fixtures:
+
+```bash
+python3 run-linux.py \
+  "$HOME/ricochet-audit-lab/runs/20261122T115759Z-6890/installs" \
+  ./libentity_appearance.so ./appearance_fixture.so \
+  "$HOME/entity-appearance-mmr-new-run" \
+  --probe appearance --engine linux-rehlds --metamod metamod-r
+```
+
 The output directory must not exist. Reserve port 27057 and about 1.2 GiB for
-the two server copies. The shared runner defaults to relationship testing;
-`--probe appearance` selects the additional model-change phase and appearance
-transcript checks. It binds loopback, uses hyphen-free configuration paths, and
-requires complete transcripts and zero exits. Do not connect clients to this
+the two server copies (one copy for the Metamod-R command). The shared runner
+defaults to relationship testing; `--probe appearance` adds the model-change
+phase and selects appearance transcript checks. It binds loopback, uses
+hyphen-free configuration paths, and requires complete transcripts and zero
+exits. Do not connect clients to this
 native manipulation fixture. Preserve failed runs rather than overwriting them.
 Rust and C++ tools are not needed on the audit host to execute these prebuilt
 fixtures.

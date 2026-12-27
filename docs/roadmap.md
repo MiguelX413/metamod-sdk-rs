@@ -18,7 +18,8 @@ Focus on game-agnostic SDK features and their validation:
    with classic Metamod and ReHLDS/Metamod-R; Win32 validation remains open.
    Owned appearance snapshots now cover common model, animation and rendering
    fields with synthetic tests and [Linux results](entity-appearance.md) on Valve
-   HLDS and ReHLDS with classic Metamod. Metamod-R and Win32 remain open.
+   HLDS with classic Metamod and ReHLDS with classic Metamod or Metamod-R.
+   Win32 remains open.
    Resource lookup, generic downloads and event precaching remain raw.
 3. Expand typed hooks as those capabilities need them. Keep ReHLDS extensions
    optional and retain portable behavior where the native interface permits it.

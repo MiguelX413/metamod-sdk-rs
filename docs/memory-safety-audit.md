@@ -107,8 +107,9 @@ and [model setter](https://github.com/rehlds/ReHLDS/blob/master/rehlds/engine/pr
 illustrate slot serial changes and the separate model-name/index fields; those
 implementations do not establish contracts for every host. [Live appearance
 observations](entity-appearance.md) cover model changes, slot reuse and map
-transitions on Valve HLDS and ReHLDS with classic Metamod. Those uninstrumented
-runs do not establish memory safety or hidden native lifetime guarantees.
+transitions on Valve HLDS with classic Metamod and ReHLDS with classic Metamod
+or Metamod-R. Those uninstrumented runs do not establish memory safety or
+hidden native lifetime guarantees.
 
 ## Controlled Rust and native fixtures
 

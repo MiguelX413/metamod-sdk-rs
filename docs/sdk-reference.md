@@ -378,8 +378,9 @@ rendering. The snapshot owns its data but is not atomic across native calls,
 and retaining it does not keep the entity alive. Common entvars contain two
 blending bytes; network entity-state layouts are different. No model objects,
 bones or GameDLL-private state are borrowed. Appearance snapshots have synthetic
-Rust/native coverage and [live results](entity-appearance.md) on Valve HLDS and
-ReHLDS with classic Metamod. Metamod-R and Win32 remain unverified.
+Rust/native coverage and [live results](entity-appearance.md) on Valve HLDS
+with classic Metamod and ReHLDS with classic Metamod or Metamod-R. Win32
+remains unverified.
 
 `ctx.entity_relationships(handle)` returns an owned `EntityRelationships`
 snapshot with optional `owner`, `enemy`, `aiment` (follow target), and
