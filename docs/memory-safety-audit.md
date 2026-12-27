@@ -143,11 +143,14 @@ SIGSEGV. Original logs and failures remain preserved; attribution was not
 established with a debugger or sanitizers. Normal input-copy and callback-order
 observations do not establish Rust soundness or native memory safety.
 
-Raw `usercmd_t` and callback types have shared x86 ABI checks. A future SDK
-controller must guard Rust reentry, revalidate session/map identity, and require
-explicit host ownership and lifetime guarantees for accesses made by the engine
-before control returns. A guard cannot prevent unrelated native movement or
-repair native use of retired storage. No existing safe method was changed.
+Raw `usercmd_t` and callback types have shared x86 ABI checks. The
+[enforceability review](fake-client-input.md#enforceability-review) separates
+SDK guards, owned input, bounded scheduling and deferred SDK teardown from
+native lifetime guarantees. Pinned classic Metamod gives plugins engine calls
+that can bypass its engine hooks, so those hooks cannot establish universal
+movement exclusion. Post-call invalidation cannot protect accesses made by
+the engine before return. A safe controller still needs defensible contracts
+for its supported hosts; no movement interface or new guarantee was added.
 
 ## Controlled Rust and native fixtures
 

@@ -83,7 +83,9 @@ This roadmap does not change their verdicts.
 - [ ] Investigate whether the SDK can enforce movement ownership and player/map
   lifetimes through call-phase restrictions, reentry guards and deferred
   lifecycle operations. Identify remaining host contracts and the evidence
-  needed to justify them.
+  needed to justify them. The [source review](fake-client-input.md#enforceability-review)
+  identifies plugin-table hook bypasses; a guarded scheduler and native
+  exclusion guarantees still need verification.
 - [ ] Expose validated owned input and safe scoped dispatch only when those
   contracts are defensible. Test nested calls, validation-time reentry, panic,
   shutdown, queued removal and stale sessions. An unsafe experimental path

@@ -128,6 +128,103 @@ paths raw or restrict the supported hosts until the contracts are established.
 The existing fake-client setup opt-in does not establish movement safety.
 See the [pending milestones](roadmap.md#fake-client-inputcontrol-milestones).
 
+## Enforceability review
+
+Source and SDK review on 2026-12-27 separates a possible Rust implementation
+from native guarantees still missing. No movement wrapper or engine hooks
+were added, and no new live servers were run for this review.
+
+### What the SDK can enforce
+
+These are implementation requirements, not guarantees of an existing controller.
+
+| Requirement | SDK enforcement | Remaining host dependency |
+| --- | --- | --- |
+| Owned input | Copy angles and scalar input into immutable call-local storage; validate numeric ranges before submission. | Native code respects const inputs and does not retain their addresses. Finite values alone do not establish safe downstream arithmetic ranges. |
+| Server-thread access | Use the established loader thread owner and a non-sendable scoped interface. | Native callbacks and tables obey the negotiated ABI. |
+| Correct session at entry | Resolve the tracked fake client; check map epoch, slot capacity, serial, user ID and lifecycle state. Discard lookup results after observed invalidation. | Lookup callbacks return readable current-map storage under the existing edict contract. Validation does not pin it through movement. |
+| No nested SDK movement | Acquire a separate guard before any validation callback and keep it until the native call and post-call checks finish. Reject reentry instead of blocking. | Another plugin or the GameDLL can enter movement outside this guard. |
+| Rust aliasing and shutdown | Release registry borrows before native calls. Keep user callbacks deferred during dispatch, contain Rust panics, and postpone plugin destruction until active borrows end. | These rules cannot defer native GameDLL destruction or cancel an engine call already in progress. |
+| SDK-requested teardown | Hold bounded owned removal requests until native movement returns; invalidate requests by full session identity and map epoch. | Native kicks, private-data release and map changes initiated elsewhere remain outside the queue. |
+| Bounded work and cleanup | Bound pending inputs and drain work per frame, discard stale requests, and release queued Rust values on invalidation or shutdown. | Native registration retention still follows the separate ownership contract. A movement queue needs no permanent registration allocation. |
+| Results | Revalidate before reading native output or reporting the command as applied to the original session. | A check after return cannot reverse input applied to a replacement or protect earlier native reads. |
+
+The existing [`RUNNING` dispatch guard](../metamod-sdk-rs/src/__ffi/dispatch.rs)
+protects mutable plugin state; it is not a native movement lock. The current
+[hook tables](../metamod-sdk-rs/src/__ffi/hook_tables.rs) register neither
+movement engine hooks nor `CmdStart`/`CmdEnd` tracking. Existing scoped contexts
+therefore carry no proof that native movement is idle.
+
+A useful design to test is bounded owned input requests, executed serially
+from a dedicated, verified frame phase after user callbacks release their
+plugin borrow. Such a phase is an internal capability, not something obtained
+by constructing a `Server` or cloning a `FakeClient`. Guard validation as well
+as execution, and do not drain deferred callbacks or teardown between them.
+This design is not implemented or validated yet.
+
+### Why phase restrictions and engine hooks are not sufficient alone
+
+The reviewed ReHLDS [`SV_Physics`](https://github.com/rehlds/ReHLDS/blob/196300131858d1e087267fb2fb60cb935f8f8873/rehlds/engine/sv_phys.cpp#L1446-L1455)
+invokes `StartFrame` before its entity loop. This makes that native phase a
+candidate scheduling point, not an exclusive lease: movement itself invokes
+native callbacks, and a callback can enter another callback synchronously.
+A deferred Rust notification named `Frame` is not independent evidence of the
+native stack or shared movement state.
+
+Pinned classic Metamod has two engine-table paths:
+
+- [`metamod.cpp`](../upstream/metamod-hl1/metamod/metamod.cpp) builds
+  `Engine.pl_funcs` from the original engine table, replacing selected
+  registration callbacks. Movement and command execution are not replaced.
+  [`mplugin.cpp`](../upstream/metamod-hl1/metamod/mplugin.cpp) hands that table
+  to plugins. Their calls can bypass engine pre/post hooks.
+- The GameDLL receives `meta_engfuncs`, whose
+  [`engine_api.cpp`](../upstream/metamod-hl1/metamod/engine_api.cpp) wrappers
+  dispatch pre hooks, the original operation, and post hooks. The
+  [`dispatch macros`](../upstream/metamod-hl1/metamod/metamod.h) continue to
+  call other plugins even when one returns `MRES_SUPERCEDE`.
+
+Consequently, hooking `RunPlayerMove`, `ServerExecute` or `ChangeLevel` would
+not establish universal exclusion. Hooks could block the original operation
+on intercepted paths, but cannot suppress side effects in other hooks or
+calls through the plugin table. Deferring `ServerDeactivate` would be too
+late: it is a notification within teardown, not a lifetime acquisition.
+Suppressing normal GameDLL movement callbacks also changes the operation's
+meaning and does not pin its private data. A lock held across native callbacks
+would risk deadlock rather than prevent same-thread native reentry.
+
+### Remaining host contracts and decision
+
+The reviewed ReHLDS [movement entry](https://github.com/rehlds/ReHLDS/blob/196300131858d1e087267fb2fb60cb935f8f8873/rehlds/engine/pr_cmds.cpp#L2003-L2036)
+uses shared movement storage. Its
+[command processing](https://github.com/rehlds/ReHLDS/blob/196300131858d1e087267fb2fb60cb935f8f8873/rehlds/engine/sv_user.cpp#L759-L959)
+continues accessing client, player and movement state after GameDLL callbacks;
+the movement entry also writes the client's last command afterward. There is
+no portable cancellation result or session-pinning token in this call.
+
+Safe dispatch therefore still needs evidence that the selected host and
+callback chain preserve the client allocation, map arena, GameDLL private
+data and code until return, and exclude conflicting native movement. The
+GameDLL must support movement for the fully initialized fake client. Memory
+allocation validity and session correctness are distinct: applying old input
+to a replacement proves an identity failure, not by itself a use-after-free.
+Shared-arena interference is likewise not automatically Rust undefined
+behavior. The observed map-change crashes remain unattributed native failures.
+
+**Conclusion:** SDK lifetime and reentry rules are enforceable for SDK-owned
+state and operations. They are not enough to justify an unrestricted safe
+`RunPlayerMove` call across arbitrary GameDLLs and plugins. This does not rule
+out a safe interface for hosts with established native contracts. To justify
+one, test the guarded scheduler against the existing adversarial fixtures,
+then establish the remaining contracts for each supported host. Any host
+integration that promises stronger exclusion needs its own source review and
+interruption tests; a version label or unsafe acknowledgment is not evidence.
+
+Valve HLDS retains only the earlier binary observations; ReHLDS source review
+does not prove Valve internals. Win32, Metamod-R movement, stock GameDLL
+movement and a Rust scheduler remain unverified. Historical certification and
+all earlier failure records are unchanged.
+
 ## Fixtures and verification
 
 - [Native caller](../verify/fake-client/movement_probe.cpp): creates two fake
