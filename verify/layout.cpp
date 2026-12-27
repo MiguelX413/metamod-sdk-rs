@@ -1,7 +1,15 @@
 #include <cstdio>
 #include <cstddef>
+#include <type_traits>
 #include <extdll.h>
+#include <usercmd.h>
 #include <meta_api.h>
+
+// Compile-time calling-convention and parameter checks accompany offset checks.
+using MoveCallback = void (*)(edict_t *, const float *, float, float, float, unsigned short, byte, byte);
+using StartCallback = void (*)(const edict_t *, const usercmd_t *, unsigned int);
+static_assert(std::is_same<decltype(enginefuncs_t::pfnRunPlayerMove), MoveCallback>::value, "RunPlayerMove type");
+static_assert(std::is_same<decltype(DLL_FUNCTIONS::pfnCmdStart), StartCallback>::value, "CmdStart type");
 
 int main() {
     std::printf("PluginInfo %zu %zu\n", sizeof(plugin_info_t), alignof(plugin_info_t));
@@ -43,6 +51,24 @@ int main() {
     std::printf("start_frame %zu\n", offsetof(DLL_FUNCTIONS, pfnStartFrame));
     std::printf("client_connect %zu\n", offsetof(DLL_FUNCTIONS, pfnClientConnect));
     std::printf("EngineFunctions %zu %zu\n", sizeof(enginefuncs_t), alignof(enginefuncs_t));
+    std::printf("pfnRunPlayerMove %zu\n", offsetof(enginefuncs_t, pfnRunPlayerMove));
+    std::printf("pfnCmdStart %zu\n", offsetof(DLL_FUNCTIONS, pfnCmdStart));
+    std::printf("pfnCmdEnd %zu\n", offsetof(DLL_FUNCTIONS, pfnCmdEnd));
+    std::printf("pfnPlayerPreThink %zu\n", offsetof(DLL_FUNCTIONS, pfnPlayerPreThink));
+    std::printf("pfnPlayerPostThink %zu\n", offsetof(DLL_FUNCTIONS, pfnPlayerPostThink));
+    std::printf("usercmd %zu %zu\n", sizeof(usercmd_t), alignof(usercmd_t));
+    std::printf("usercmd_lerp_msec %zu\n", offsetof(usercmd_t, lerp_msec));
+    std::printf("usercmd_msec %zu\n", offsetof(usercmd_t, msec));
+    std::printf("usercmd_viewangles %zu\n", offsetof(usercmd_t, viewangles));
+    std::printf("usercmd_forwardmove %zu\n", offsetof(usercmd_t, forwardmove));
+    std::printf("usercmd_sidemove %zu\n", offsetof(usercmd_t, sidemove));
+    std::printf("usercmd_upmove %zu\n", offsetof(usercmd_t, upmove));
+    std::printf("usercmd_lightlevel %zu\n", offsetof(usercmd_t, lightlevel));
+    std::printf("usercmd_buttons %zu\n", offsetof(usercmd_t, buttons));
+    std::printf("usercmd_impulse %zu\n", offsetof(usercmd_t, impulse));
+    std::printf("usercmd_weaponselect %zu\n", offsetof(usercmd_t, weaponselect));
+    std::printf("usercmd_impact_index %zu\n", offsetof(usercmd_t, impact_index));
+    std::printf("usercmd_impact_position %zu\n", offsetof(usercmd_t, impact_position));
     std::printf("pfnPrecacheModel %zu\n", offsetof(enginefuncs_t, pfnPrecacheModel));
     std::printf("pfnPrecacheSound %zu\n", offsetof(enginefuncs_t, pfnPrecacheSound));
     std::printf("pfnServerPrint %zu\n", offsetof(enginefuncs_t, pfnServerPrint));

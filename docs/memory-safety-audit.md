@@ -111,6 +111,22 @@ transitions on Valve HLDS with classic Metamod and ReHLDS with classic Metamod
 or Metamod-R. Those uninstrumented runs do not establish memory safety or
 hidden native lifetime guarantees.
 
+## Fake-client input contracts
+
+The [RunPlayerMove investigation](fake-client-input.md) uses a C++ caller and
+an independent test GameDLL, without a Rust movement wrapper. On both tested
+Linux engines, nested `PM_Move` overwrote shared movement state, same-slot
+replacement received old input, and synchronous map retirement ended in
+SIGSEGV. Original logs and failures remain preserved; attribution was not
+established with a debugger or sanitizers. Normal input-copy and callback-order
+observations do not establish Rust soundness or native memory safety.
+
+Raw `usercmd_t` and callback types have shared x86 ABI checks. A future SDK
+controller must guard Rust reentry, revalidate session/map identity, and require
+explicit host ownership and lifetime guarantees for accesses made by the engine
+before control returns. A guard cannot prevent unrelated native movement or
+repair native use of retired storage. No existing safe method was changed.
+
 ## Controlled Rust and native fixtures
 
 Model and sound [precaching](resource-precaching.md) requires static validated

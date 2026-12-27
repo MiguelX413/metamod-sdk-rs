@@ -2,6 +2,16 @@ use metamod_sys::*;
 use std::mem::{align_of, offset_of, size_of};
 
 fn main() {
+    // Compile these assignments on each ABI verification target, not just
+    // on the host running workspace unit tests.
+    type MoveCallback =
+        Option<unsafe extern "C" fn(*mut raw::edict_t, *const f32, f32, f32, f32, u16, u8, u8)>;
+    type StartCallback =
+        Option<unsafe extern "C" fn(*const raw::edict_t, *const raw::usercmd_t, u32)>;
+    let callback: raw::MetamodRunPlayerMove = EngineFunctions::default().pfnRunPlayerMove;
+    let _: MoveCallback = callback;
+    let _: StartCallback = DllFunctions::default().pfnCmdStart;
+
     println!(
         "PluginInfo {} {}",
         size_of::<PluginInfo>(),
@@ -98,6 +108,58 @@ fn main() {
         "EngineFunctions {} {}",
         size_of::<EngineFunctions>(),
         align_of::<EngineFunctions>()
+    );
+    println!(
+        "pfnRunPlayerMove {}",
+        offset_of!(EngineFunctions, pfnRunPlayerMove)
+    );
+    println!("pfnCmdStart {}", offset_of!(DllFunctions, pfnCmdStart));
+    println!("pfnCmdEnd {}", offset_of!(DllFunctions, pfnCmdEnd));
+    println!(
+        "pfnPlayerPreThink {}",
+        offset_of!(DllFunctions, pfnPlayerPreThink)
+    );
+    println!(
+        "pfnPlayerPostThink {}",
+        offset_of!(DllFunctions, pfnPlayerPostThink)
+    );
+    println!(
+        "usercmd {} {}",
+        size_of::<raw::usercmd_t>(),
+        align_of::<raw::usercmd_t>()
+    );
+    println!(
+        "usercmd_lerp_msec {}",
+        offset_of!(raw::usercmd_t, lerp_msec)
+    );
+    println!("usercmd_msec {}", offset_of!(raw::usercmd_t, msec));
+    println!(
+        "usercmd_viewangles {}",
+        offset_of!(raw::usercmd_t, viewangles)
+    );
+    println!(
+        "usercmd_forwardmove {}",
+        offset_of!(raw::usercmd_t, forwardmove)
+    );
+    println!("usercmd_sidemove {}", offset_of!(raw::usercmd_t, sidemove));
+    println!("usercmd_upmove {}", offset_of!(raw::usercmd_t, upmove));
+    println!(
+        "usercmd_lightlevel {}",
+        offset_of!(raw::usercmd_t, lightlevel)
+    );
+    println!("usercmd_buttons {}", offset_of!(raw::usercmd_t, buttons));
+    println!("usercmd_impulse {}", offset_of!(raw::usercmd_t, impulse));
+    println!(
+        "usercmd_weaponselect {}",
+        offset_of!(raw::usercmd_t, weaponselect)
+    );
+    println!(
+        "usercmd_impact_index {}",
+        offset_of!(raw::usercmd_t, impact_index)
+    );
+    println!(
+        "usercmd_impact_position {}",
+        offset_of!(raw::usercmd_t, impact_position)
     );
     println!(
         "pfnPrecacheModel {}",

@@ -490,6 +490,16 @@ Stop the process normally with `quit`. These steps exercise a real host's
 loader, callbacks, and native buffers. They cannot establish shutdown
 delivery or pointer validity in every host and GameDLL combination.
 
+### Fake-client input investigation
+
+`RunPlayerMove` remains raw. The [contract investigation](fake-client-input.md)
+records input copies and synchronous GameDLL callbacks on isolated Linux
+engines, plus nested movement interference, slot replacement and crashes on
+synchronous map retirement. The test GameDLL has synthetic physics; this is
+not a playable movement example or validation of stock Ricochet movement.
+A scoped SDK controller needs additional explicit native ownership and
+lifetime contracts beyond fake-client setup. Win32 remains unverified.
+
 ### Player tracker
 
 [Player tracker](../examples/player-tracker/src/lib.rs) logs joins and disconnects

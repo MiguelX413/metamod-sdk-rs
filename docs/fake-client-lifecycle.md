@@ -1,6 +1,9 @@
 # Fake-client lifecycle investigation
 
 For plugin use, see the [SDK and Ricochet adapter](#rust-sdk-and-ricochet-adapter).
+For input/control, see the separate [RunPlayerMove investigation](fake-client-input.md).
+Creation/setup guarantees do not establish native movement ownership.
+
 The [SDK boundary](#sdk-boundary) describes host requirements;
 [reproduction steps](#reproduce) and the live results below retain the evidence.
 

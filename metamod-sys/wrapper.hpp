@@ -1,4 +1,5 @@
 #include <extdll.h>
+#include <usercmd.h>
 #include <meta_api.h>
 #include <h_export.h>
 
@@ -15,6 +16,7 @@ SDK_ENGINE_CALLBACK(CVarGetString);
 SDK_ENGINE_CALLBACK(CVarSetString);
 SDK_ENGINE_CALLBACK(AddServerCommand);
 SDK_ENGINE_CALLBACK(CreateFakeClient);
+SDK_ENGINE_CALLBACK(RunPlayerMove);
 SDK_ENGINE_CALLBACK(PrecacheModel);
 SDK_ENGINE_CALLBACK(PrecacheSound);
 SDK_ENGINE_CALLBACK(ServerCommand);

@@ -32,6 +32,11 @@ cargo build --locked --target i686-unknown-linux-gnu -p metamod-sys --example la
 
 includes=(-I"$metamod/metamod" -I"$hlsdk/dlls" -I"$hlsdk/engine"
           -I"$hlsdk/common" -I"$hlsdk/pm_shared" -I"$hlsdk/public")
+# Compile live movement probes in CI; execution still needs isolated servers.
+for fixture in movement_probe movement_gamedll; do
+    "${CXX:-c++}" -m32 -std=c++11 -Wall -Wextra -Werror -DLINUX -DGNUC \
+        -shared -fPIC "${includes[@]}" "verify/fake-client/$fixture.cpp" -o "$work/$fixture.so"
+done
 "${CXX:-c++}" -m32 -std=c++11 -DLINUX -DGNUC "${includes[@]}" verify/layout.cpp -o "$work/layout"
 sanitizers=()
 if [[ ${METAMOD_SANITIZE_LOADER:-0} == 1 ]]; then

@@ -21,6 +21,10 @@ Focus on game-agnostic SDK features and their validation:
    HLDS with classic Metamod and ReHLDS with classic Metamod or Metamod-R.
    Win32 remains open.
    Resource lookup, generic downloads and event precaching remain raw.
+   Fake-client input now has a [native contract investigation](fake-client-input.md)
+   on Valve HLDS and ReHLDS with a test GameDLL. Nested movement, session
+   replacement and synchronous map retirement require explicit native ownership
+   contracts; a scoped, unsafe-opt-in SDK controller is the next input increment.
 3. Expand typed hooks as those capabilities need them. Keep ReHLDS extensions
    optional and retain portable behavior where the native interface permits it.
 
@@ -51,6 +55,23 @@ The [coverage matrix](api-coverage.md) is the interface inventory. The
 [fake-client investigation](fake-client-lifecycle.md), and
 [messaging investigation](user-message-reentry.md) retain the detailed evidence.
 This roadmap does not change their verdicts.
+
+## Fake-client input/control milestones
+
+- [x] Investigate native `RunPlayerMove` input lifetimes, callbacks and reentry
+  on isolated Valve HLDS and ReHLDS with classic Metamod and a test GameDLL.
+  [Recorded observations](fake-client-input.md) include shared-arena corruption,
+  replacement receiving old input, and two synchronous-map-change crashes.
+- [x] Expose raw `usercmd_t` layout and movement callback aliases; add shared
+  x86 layout/signature checks and deterministic transcript regressions.
+- [ ] Add validated owned input and scoped SDK dispatch only under an explicit
+  unsafe host contract for native movement ownership and player/map lifetimes.
+  Test nested SDK calls, validation-time reentry, panic and shutdown handling,
+  queued removal and stale sessions without accessing invalid native memory.
+- [ ] Verify actual SDK movement and button delivery against supported GameDLLs,
+  including stock Ricochet separately. The test GameDLL uses synthetic physics.
+- [ ] Validate Win32 and any additional manager/host configurations before
+  claiming support. No portable unconditional safe controller is promised.
 
 ## First stable release milestones
 
